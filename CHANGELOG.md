@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+The observer numbers rows for local metric investigations to help the model cite the
+right sample. It checks citations against the original evidence and keeps the original
+format when the extra positions would exceed the request budget.
+
+An optional first-party Console is added for assisted operation: an installable web app with
+Chat, Needs you, Running, Push, Usage, Terminals and Settings in one frame, using the platform's
+own sign-in. The assistant's name is a setting (`LO_CONSOLE_ASSISTANT_NAME`, default "Assistant")
+that the operator can change without affecting conversations, history or pending decisions. A
+relay limits what the console can ask of an agent harness to five operations, and a deterministic
+fixture harness lets an installation run the whole ask, approve and follow story with no model. The
+console is experimental, in no example composition, and nothing else depends on it. See
+`components/control/console/CONTRACT.md`. The earlier external chat client stays an optional
+alternative.
+
+The Console gains, each off until switched on, the tool calls and published reasoning of a Chat
+turn and adding text to a turn while the assistant works on it; one Settings view with the look
+of the app, standing requirements for Chat, the order of the terminal list and a layout review
+tool; counts on the Needs you and Running tabs in place of the panel beside Chat; copying out
+of a terminal; and Pi as a third coding-session agent on the installation's own models. The
+chat store moves to schema 6 and upgrades an older store in place when the console starts.
+Runtime approval attempts now survive a restart, with the time the harness acknowledged
+each accepted choice. Unconfirmed attempts remain distinct from acknowledged decisions. A
+checkpoint now holds the operator's preferences beside the assistant's name, and a checkpoint
+written before that still restores and leaves the preferences already on the host as they are.
+A worker that could not take an answer reports a failed dispatch, which the console shows,
+instead of the answer appearing received.
+
 Built-in scheduled investigations retain redacted evidence, bounded model/source work,
 independent feedback and corrected-case retrieval. Guided setup produces a reviewable
 plan and applies it through a separate trusted runner. Optional Telegram delivery

@@ -6,6 +6,12 @@ per `docs/CONTRACTS.md` ยง6 an omitted dependency is never reported as a pass โ€
 here (MCP component's MCP **service** has not landed; its tools have, with mcp tool surface), so the round trip in
 [conformance.md](conformance.md) says `not-run` in the row and not in a footnote.
 
+> **Decision.** The supported assisted workflow is the first-party
+> [Console](../console/CONTRACT.md): chat, the inbox, running work and push in one installable
+> app that uses the platform's own sign-in. The external client evaluated in this document stays
+> an optional alternative for an installation that prefers it. It is not required by the Console
+> and the Console does not depend on it.
+
 ## 1. What the row claims, and what is provisional about it
 
 | Item | Value |
@@ -15,7 +21,7 @@ here (MCP component's MCP **service** has not landed; its tools have, with mcp t
 | Selection | Provisional chat integration; validate the MCP and provider paths before enabling it. |
 | Why it exists at all | **phone surface**: *"chat + push approvals are the phone surface; the portal is desktop-first."* Chat is not a demo; it is where an approval is read. |
 | Acceptance gate | **integration validation**: *"validate authentication, tool calls, approval separation and operation without Telegram. A failed optional integration does not block release of the working core."* |
-| Relationship to prior integrations | The selected chat surface and notification rail replace the earlier deployment-specific chat integration. Web Push for the installation's phone interface remains a separate integration question; section 6 records the upstream capability and unresolved acceptance. |
+| Relationship to prior integrations | The selected chat surface and notification rail replace the earlier deployment-specific chat integration. Web Push for a phone is provided by the [Console](../console/CONTRACT.md); section 6 records this client's own upstream capability and unresolved acceptance. |
 
 ## 2. The seam: MCP is the seam, chat is the client
 

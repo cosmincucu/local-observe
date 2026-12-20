@@ -233,6 +233,12 @@ carrying the OTLP GenAI *attribute names* (`gen_ai.operation.name`, `gen_ai.prov
 `gen_ai.usage.output_tokens`) plus status, refusal code, `data_class`, whether the endpoint was
 outside the LAN, evidence count and bytes, redaction counts and duration.
 
+An explicit provider refusal or content filter emits `provider_refusal`, even if it
+includes text. An answerless refusal preserves the client error code `empty_content`
+on the typed `ProviderRefusal`. The observer records `model_provider_refusal`.
+Confirmed transport timeouts emit `endpoint_timeout`. Other connection failures
+retain `endpoint_unavailable`. None of these conditions triggers a second request.
+
 For `incomplete_response`, the endpoint reported truncated output without answer text. Its
 validated `prompt_tokens` and `completion_tokens` are retained in the refusal record. Other
 refusals keep both counters `null`. Boolean, fractional, string and negative counters remain

@@ -1,0 +1,318 @@
+/* The assistant app — colours.
+ *
+ * Every colour the pages use is a custom property defined here, once per appearance. The pages
+ * themselves (index.html, inbox.css, chat.css) name a property and never a colour, so a new
+ * appearance is a block in this file and nothing else.
+ *
+ *   --k-<hex>      one colour of the dark appearance the app was drawn in; the name is that
+ *                  colour's hex, the value is what it becomes in the appearance in force.
+ *   --accent-*     the app's own colour: buttons, the selected tab, links. The operator picks it
+ *                  in Settings. The STATE colours are not accent and do not move with it:
+ *                  blocking and failed stay red, optional amber, done green, and "working"
+ *                  stays the blue it has always been (a --k- property), whatever the accent.
+ *   --kind-*       the kind of a terminal in the Terminals list.
+ *   --shade-block  the darker ground of a block set into a tinted card (a command to approve).
+ *
+ * Which block applies: <html data-theme="dark|light"> when the operator chose one, otherwise the
+ * device's own light or dark (prefers-color-scheme). theme.js sets the attribute before the
+ * page is drawn, from what Settings saved.
+ */
+:root {
+  color-scheme: dark;
+  --k-0b0d12: #0b0d12;
+  --k-0b0e14: #0b0e14;
+  --k-10131a: #10131a;
+  --k-1060a8: #1060a8;
+  --k-131822: #131822;
+  --k-141a16: #141a16;
+  --k-151a24: #151a24;
+  --k-161b25: #161b25;
+  --k-1b2130: #1b2130;
+  --k-1c2230: #1c2230;
+  --k-1f9d6b: #1f9d6b;
+  --k-232b3a: #232b3a;
+  --k-241b16: #241b16;
+  --k-242a38: #242a38;
+  --k-2a3242: #2a3242;
+  --k-2c3446: #2c3446;
+  --k-2c4034: #2c4034;
+  --k-2f384a: #2f384a;
+  --k-2f3a52: #2f3a52;
+  --k-2f7d4f: #2f7d4f;
+  --k-3b2b2b: #3b2b2b;
+  --k-3b3340: #3b3340;
+  --k-4a3a24: #4a3a24;
+  --k-4fa36a: #4fa36a;
+  --k-6a4a2a: #6a4a2a;
+  --k-6f7a8e: #6f7a8e;
+  --k-7fb5e6: #7fb5e6;
+  --k-7fd08a: #7fd08a;
+  --k-8a94a8: #8a94a8;
+  --k-8b93a7: #8b93a7;
+  --k-9aa3b5: #9aa3b5;
+  --k-a78bfa: #a78bfa;
+  --k-aeb6c6: #aeb6c6;
+  --k-b3261e: #b3261e;
+  --k-b9c0d0: #b9c0d0;
+  --k-c23b3b: #c23b3b;
+  --k-c3cad8: #c3cad8;
+  --k-c9953a: #c9953a;
+  --k-cfd4e0: #cfd4e0;
+  --k-cfd5e2: #cfd5e2;
+  --k-d0a0a0: #d0a0a0;
+  --k-d29922: #d29922;
+  --k-d5dae6: #d5dae6;
+  --k-d97757: #d97757;
+  --k-d9a94f: #d9a94f;
+  --k-dfe4ef: #dfe4ef;
+  --k-e0564d: #e0564d;
+  --k-e08080: #e08080;
+  --k-e8b464: #e8b464;
+  --k-e8eaf0: #e8eaf0;
+  --k-ff8a80: #ff8a80;
+  --k-ff9c8a: #ff9c8a;
+  --accent-fill: #1060a8;
+  --accent-text: #7fb5e6;
+  --accent-line: #24405c;
+  --accent-bright: #cfe3ff;
+  --accent-soft-text: #9ec5ff;
+  --accent-line-strong: #3b6ea5;
+  --accent-wash: #16202e;
+  --kind-shell: #8a94a8;
+  --kind-claude: #d97757;
+  --kind-codex: #4cc3d9;
+  --kind-other: #6f7a8e;
+  --theme-bar: #161b25;
+  --shade-block: rgba(0, 0, 0, 0.35);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --k-0b0d12: #e9ebf0;
+  --k-0b0e14: #e9ebf0;
+  --k-10131a: #f3f4f7;
+  --k-1060a8: #1060a8;
+  --k-131822: #f8f9fb;
+  --k-141a16: #eff3f0;
+  --k-151a24: #fbfbfd;
+  --k-161b25: #ffffff;
+  --k-1b2130: #eef0f4;
+  --k-1c2230: #e3e6ec;
+  --k-1f9d6b: #1f9d6b;
+  --k-232b3a: #e6e9ef;
+  --k-241b16: #f0eae6;
+  --k-242a38: #d6dae3;
+  --k-2a3242: #e1e5ec;
+  --k-2c3446: #d3d8e2;
+  --k-2c4034: #cbdbd2;
+  --k-2f384a: #c3c9d6;
+  --k-2f3a52: #c3c9d6;
+  --k-2f7d4f: #2f7d4f;
+  --k-3b2b2b: #ddd0d0;
+  --k-3b3340: #d1cbd5;
+  --k-4a3a24: #e9e1d5;
+  --k-4fa36a: #2a7d47;
+  --k-6a4a2a: #e8dacb;
+  --k-6f7a8e: #6a7388;
+  --k-7fb5e6: #7fb5e6;
+  --k-7fd08a: #1c7a37;
+  --k-8a94a8: #586176;
+  --k-8b93a7: #586176;
+  --k-9aa3b5: #4d566a;
+  --k-a78bfa: #6b4fc9;
+  --k-aeb6c6: #434c5e;
+  --k-b3261e: #b3261e;
+  --k-b9c0d0: #3b4354;
+  --k-c23b3b: #c23b3b;
+  --k-c3cad8: #333a4a;
+  --k-c9953a: #b07a14;
+  --k-cfd4e0: #2b3140;
+  --k-cfd5e2: #2b3140;
+  --k-d0a0a0: #8c3a3a;
+  --k-d29922: #9a6a00;
+  --k-d5dae6: #262c39;
+  --k-d97757: #b24420;
+  --k-d9a94f: #8a5a00;
+  --k-dfe4ef: #1f2430;
+  --k-e0564d: #c0342b;
+  --k-e08080: #b3261e;
+  --k-e8b464: #7a5000;
+  --k-e8eaf0: #181c24;
+  --k-ff8a80: #b3261e;
+  --k-ff9c8a: #b3261e;
+  --accent-fill: #1060a8;
+  --accent-text: #125a9c;
+  --accent-line: #a9c6e4;
+  --accent-bright: #0c3f70;
+  --accent-soft-text: #17599a;
+  --accent-line-strong: #6b9bd0;
+  --accent-wash: #e6f0fa;
+  --kind-shell: #5b6475;
+  --kind-claude: #b8552f;
+  --kind-codex: #0f7f96;
+  --kind-other: #6a7388;
+  --theme-bar: #ffffff;
+  --shade-block: rgba(0, 0, 0, 0.06);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="light"]) {
+    color-scheme: light;
+    --k-0b0d12: #e9ebf0;
+    --k-0b0e14: #e9ebf0;
+    --k-10131a: #f3f4f7;
+    --k-1060a8: #1060a8;
+    --k-131822: #f8f9fb;
+    --k-141a16: #eff3f0;
+    --k-151a24: #fbfbfd;
+    --k-161b25: #ffffff;
+    --k-1b2130: #eef0f4;
+    --k-1c2230: #e3e6ec;
+    --k-1f9d6b: #1f9d6b;
+    --k-232b3a: #e6e9ef;
+    --k-241b16: #f0eae6;
+    --k-242a38: #d6dae3;
+    --k-2a3242: #e1e5ec;
+    --k-2c3446: #d3d8e2;
+    --k-2c4034: #cbdbd2;
+    --k-2f384a: #c3c9d6;
+    --k-2f3a52: #c3c9d6;
+    --k-2f7d4f: #2f7d4f;
+    --k-3b2b2b: #ddd0d0;
+    --k-3b3340: #d1cbd5;
+    --k-4a3a24: #e9e1d5;
+    --k-4fa36a: #2a7d47;
+    --k-6a4a2a: #e8dacb;
+    --k-6f7a8e: #6a7388;
+    --k-7fb5e6: #7fb5e6;
+    --k-7fd08a: #1c7a37;
+    --k-8a94a8: #586176;
+    --k-8b93a7: #586176;
+    --k-9aa3b5: #4d566a;
+    --k-a78bfa: #6b4fc9;
+    --k-aeb6c6: #434c5e;
+    --k-b3261e: #b3261e;
+    --k-b9c0d0: #3b4354;
+    --k-c23b3b: #c23b3b;
+    --k-c3cad8: #333a4a;
+    --k-c9953a: #b07a14;
+    --k-cfd4e0: #2b3140;
+    --k-cfd5e2: #2b3140;
+    --k-d0a0a0: #8c3a3a;
+    --k-d29922: #9a6a00;
+    --k-d5dae6: #262c39;
+    --k-d97757: #b24420;
+    --k-d9a94f: #8a5a00;
+    --k-dfe4ef: #1f2430;
+    --k-e0564d: #c0342b;
+    --k-e08080: #b3261e;
+    --k-e8b464: #7a5000;
+    --k-e8eaf0: #181c24;
+    --k-ff8a80: #b3261e;
+    --k-ff9c8a: #b3261e;
+    --accent-fill: #1060a8;
+    --accent-text: #125a9c;
+    --accent-line: #a9c6e4;
+    --accent-bright: #0c3f70;
+    --accent-soft-text: #17599a;
+    --accent-line-strong: #6b9bd0;
+    --accent-wash: #e6f0fa;
+    --kind-shell: #5b6475;
+    --kind-claude: #b8552f;
+    --kind-codex: #0f7f96;
+    --kind-other: #6a7388;
+    --theme-bar: #ffffff;
+    --shade-block: rgba(0, 0, 0, 0.06);
+  }
+}
+
+/* accent: teal */
+:root[data-accent="teal"] {
+  --accent-fill: #1b9d98;
+  --accent-text: #87dedb;
+  --accent-line: #285856;
+  --accent-bright: #d3fbfa;
+  --accent-soft-text: #a5f8f5;
+  --accent-line-strong: #439d9a;
+  --accent-wash: #182c2c;
+}
+:root[data-accent="teal"][data-theme="light"] {
+  --accent-fill: #1b9d98;
+  --accent-text: #1c928e;
+  --accent-line: #ade0de;
+  --accent-bright: #146866;
+  --accent-soft-text: #21908c;
+  --accent-line-strong: #73c8c6;
+  --accent-wash: #e8f8f8;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-accent="teal"]:not([data-theme="dark"]):not([data-theme="light"]) {
+    --accent-fill: #1b9d98;
+    --accent-text: #1c928e;
+    --accent-line: #ade0de;
+    --accent-bright: #146866;
+    --accent-soft-text: #21908c;
+    --accent-line-strong: #73c8c6;
+    --accent-wash: #e8f8f8;
+  }
+}
+
+/* accent: violet */
+:root[data-accent="violet"] {
+  --accent-fill: #4810a8;
+  --accent-text: #a57fe6;
+  --accent-line: #39245c;
+  --accent-bright: #e1cfff;
+  --accent-soft-text: #c29eff;
+  --accent-line-strong: #623ba5;
+  --accent-wash: #1f162e;
+}
+:root[data-accent="violet"][data-theme="light"] {
+  --accent-fill: #4810a8;
+  --accent-text: #45129c;
+  --accent-line: #bfa9e4;
+  --accent-bright: #310c70;
+  --accent-soft-text: #47179a;
+  --accent-line-strong: #906bd0;
+  --accent-wash: #ede6fa;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-accent="violet"]:not([data-theme="dark"]):not([data-theme="light"]) {
+    --accent-fill: #4810a8;
+    --accent-text: #45129c;
+    --accent-line: #bfa9e4;
+    --accent-bright: #310c70;
+    --accent-soft-text: #47179a;
+    --accent-line-strong: #906bd0;
+    --accent-wash: #ede6fa;
+  }
+}
+
+/* accent: graphite */
+:root[data-accent="graphite"] {
+  --accent-fill: #535965;
+  --accent-text: #abb0ba;
+  --accent-line: #3a3e46;
+  --accent-bright: #e5e6e9;
+  --accent-soft-text: #cacdd3;
+  --accent-line-strong: #656c7b;
+  --accent-wash: #1f2125;
+}
+:root[data-accent="graphite"][data-theme="light"] {
+  --accent-fill: #535965;
+  --accent-text: #4e5460;
+  --accent-line: #c1c5cc;
+  --accent-bright: #383c44;
+  --accent-soft-text: #505661;
+  --accent-line-strong: #949aa7;
+  --accent-wash: #eef0f2;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-accent="graphite"]:not([data-theme="dark"]):not([data-theme="light"]) {
+    --accent-fill: #535965;
+    --accent-text: #4e5460;
+    --accent-line: #c1c5cc;
+    --accent-bright: #383c44;
+    --accent-soft-text: #505661;
+    --accent-line-strong: #949aa7;
+    --accent-wash: #eef0f2;
+  }
+}

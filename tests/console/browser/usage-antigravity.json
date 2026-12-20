@@ -1,0 +1,264 @@
+{
+  "schema": 1,
+  "generated_at": 1796472000,
+  "errors": [],
+  "method": "API-equivalent cost on one yardstick for all providers (docs/ai-usage/NORMALISED-USAGE.md). It is not a bill.",
+  "yardstick": {
+    "price_in": "3",
+    "price_out": "15",
+    "cache_read_mult": "0.1",
+    "cache_write_mult": "1.25",
+    "local_cache_pct": "0"
+  },
+  "plans": [
+    {
+      "vendor": "claude",
+      "window": "five_hour",
+      "scope": "session",
+      "plan": "MAX 5x",
+      "used_percent": 5.0,
+      "read_at": 1796471860,
+      "age_s": 140,
+      "resets_at": 1796481000,
+      "label": "5 hours"
+    },
+    {
+      "vendor": "claude",
+      "window": "seven_day",
+      "scope": "all models",
+      "plan": "MAX 5x",
+      "used_percent": 48.4,
+      "read_at": 1796471860,
+      "age_s": 140,
+      "resets_at": 1796872000,
+      "label": "week"
+    },
+    {
+      "vendor": "claude",
+      "window": "seven_day_fable",
+      "scope": "Fable",
+      "plan": "MAX 5x",
+      "used_percent": 94.0,
+      "read_at": 1796471860,
+      "age_s": 140,
+      "resets_at": 1796872000,
+      "label": "Fable"
+    },
+    {
+      "vendor": "codex",
+      "window": "5h",
+      "scope": "",
+      "plan": "plus",
+      "used_percent": 28.0,
+      "read_at": 1796471860,
+      "age_s": 140,
+      "resets_at": 1796475000,
+      "label": "5 hours"
+    },
+    {
+      "vendor": "codex",
+      "window": "7d",
+      "scope": "",
+      "plan": "plus",
+      "used_percent": 72.0,
+      "read_at": 1796471860,
+      "age_s": 140,
+      "resets_at": 1796772000,
+      "label": "week"
+    },
+    {
+      "vendor": "antigravity",
+      "window": "weekly",
+      "scope": "gemini-weekly",
+      "plan": "Gemini Models",
+      "used_percent": 37.5,
+      "read_at": 1796471860,
+      "age_s": 140,
+      "resets_at": 1796731200,
+      "label": "gemini-weekly"
+    }
+  ],
+  "ranges": [
+    {
+      "name": "last 24 hours",
+      "from": 1796385600,
+      "to": 1796472000,
+      "providers": [
+        {
+          "provider": "Claude",
+          "yardstick_usd": 179.47,
+          "share_percent": 47.8,
+          "own_list_usd": 188.03,
+          "own_basis": "Claude list price",
+          "calls": 1114,
+          "prompt_m": 518.9,
+          "output_m": 1.04,
+          "cache_hit_percent": 91.2
+        },
+        {
+          "provider": "Codex",
+          "yardstick_usd": 4.71,
+          "share_percent": 1.3,
+          "own_list_usd": 15.71,
+          "own_basis": "OpenAI list price",
+          "calls": 95,
+          "prompt_m": 10.4,
+          "output_m": 0.03,
+          "cache_hit_percent": 62.5
+        },
+        {
+          "provider": "Antigravity",
+          "yardstick_usd": null,
+          "share_percent": null,
+          "own_list_usd": null,
+          "own_basis": "",
+          "calls": 8,
+          "prompt_m": 0.9,
+          "output_m": 0.02,
+          "cache_hit_percent": null
+        },
+        {
+          "provider": "Local",
+          "yardstick_usd": 191.11,
+          "share_percent": 50.9,
+          "own_list_usd": 191.11,
+          "own_basis": "local yardstick",
+          "calls": 4034,
+          "prompt_m": 420.1,
+          "output_m": 2.15,
+          "cache_hit_percent": 0.0
+        }
+      ]
+    },
+    {
+      "name": "last 7 days",
+      "from": 1795867200,
+      "to": 1796472000,
+      "providers": [
+        {
+          "provider": "Claude",
+          "yardstick_usd": 646.09,
+          "share_percent": 47.8,
+          "own_list_usd": 676.91,
+          "own_basis": "Claude list price",
+          "calls": 4010,
+          "prompt_m": 1868.0,
+          "output_m": 3.74,
+          "cache_hit_percent": 91.2
+        },
+        {
+          "provider": "Codex",
+          "yardstick_usd": 16.96,
+          "share_percent": 1.3,
+          "own_list_usd": 56.56,
+          "own_basis": "OpenAI list price",
+          "calls": 342,
+          "prompt_m": 37.4,
+          "output_m": 0.11,
+          "cache_hit_percent": 62.5
+        },
+        {
+          "provider": "Antigravity",
+          "yardstick_usd": null,
+          "share_percent": null,
+          "own_list_usd": null,
+          "own_basis": "",
+          "calls": 29,
+          "prompt_m": 3.2,
+          "output_m": 0.07,
+          "cache_hit_percent": null
+        },
+        {
+          "provider": "Local",
+          "yardstick_usd": 688.0,
+          "share_percent": 50.9,
+          "own_list_usd": 688.0,
+          "own_basis": "local yardstick",
+          "calls": 14522,
+          "prompt_m": 1512.4,
+          "output_m": 7.74,
+          "cache_hit_percent": 0.0
+        }
+      ]
+    }
+  ],
+  "days": [
+    {
+      "day": "2026-11-29",
+      "from": 1795910400,
+      "to": 1795996800,
+      "providers": [
+        {"provider": "Claude", "yardstick_usd": 92.15, "calls": 573, "prompt_m": 266.9, "output_m": 0.53},
+        {"provider": "Codex", "yardstick_usd": 2.42, "calls": 49, "prompt_m": 5.3, "output_m": 0.02},
+        {"provider": "Antigravity", "yardstick_usd": null, "calls": 4, "prompt_m": 0.4, "output_m": 0.01},
+        {"provider": "Local", "yardstick_usd": 98.26, "calls": 2074, "prompt_m": 216.0, "output_m": 1.11}
+      ]
+    },
+    {
+      "day": "2026-11-30",
+      "from": 1795996800,
+      "to": 1796083200,
+      "providers": [
+        {"provider": "Claude", "yardstick_usd": 108.34, "calls": 674, "prompt_m": 313.9, "output_m": 0.63},
+        {"provider": "Codex", "yardstick_usd": 2.85, "calls": 57, "prompt_m": 6.3, "output_m": 0.02},
+        {"provider": "Antigravity", "yardstick_usd": null, "calls": 5, "prompt_m": 0.5, "output_m": 0.01},
+        {"provider": "Local", "yardstick_usd": 115.62, "calls": 2439, "prompt_m": 254.1, "output_m": 1.30}
+      ]
+    },
+    {
+      "day": "2026-12-01",
+      "from": 1796083200,
+      "to": 1796169600,
+      "providers": [
+        {"provider": "Claude", "yardstick_usd": 76.88, "calls": 478, "prompt_m": 222.7, "output_m": 0.45},
+        {"provider": "Codex", "yardstick_usd": 2.02, "calls": 41, "prompt_m": 4.5, "output_m": 0.01},
+        {"provider": "Antigravity", "yardstick_usd": null, "calls": 3, "prompt_m": 0.3, "output_m": 0.01},
+        {"provider": "Local", "yardstick_usd": 82.06, "calls": 1732, "prompt_m": 180.4, "output_m": 0.92}
+      ]
+    },
+    {
+      "day": "2026-12-02",
+      "from": 1796169600,
+      "to": 1796256000,
+      "providers": [
+        {"provider": "Claude", "yardstick_usd": 124.07, "calls": 771, "prompt_m": 359.3, "output_m": 0.72},
+        {"provider": "Codex", "yardstick_usd": 3.26, "calls": 66, "prompt_m": 7.2, "output_m": 0.02},
+        {"provider": "Antigravity", "yardstick_usd": null, "calls": 6, "prompt_m": 0.6, "output_m": 0.02},
+        {"provider": "Local", "yardstick_usd": 132.27, "calls": 2791, "prompt_m": 290.7, "output_m": 1.49}
+      ]
+    },
+    {
+      "day": "2026-12-03",
+      "from": 1796256000,
+      "to": 1796342400,
+      "providers": [
+        {"provider": "Claude", "yardstick_usd": 131.42, "calls": 816, "prompt_m": 380.6, "output_m": 0.76},
+        {"provider": "Codex", "yardstick_usd": 3.45, "calls": 70, "prompt_m": 7.6, "output_m": 0.02},
+        {"provider": "Antigravity", "yardstick_usd": null, "calls": 6, "prompt_m": 0.7, "output_m": 0.02},
+        {"provider": "Local", "yardstick_usd": 140.11, "calls": 2957, "prompt_m": 307.9, "output_m": 1.58}
+      ]
+    },
+    {
+      "day": "2026-12-04",
+      "from": 1796342400,
+      "to": 1796428800,
+      "providers": [
+        {"provider": "Claude", "yardstick_usd": 106.87, "calls": 664, "prompt_m": 309.6, "output_m": 0.62},
+        {"provider": "Codex", "yardstick_usd": 2.81, "calls": 57, "prompt_m": 6.2, "output_m": 0.02},
+        {"provider": "Antigravity", "yardstick_usd": null, "calls": 5, "prompt_m": 0.5, "output_m": 0.01},
+        {"provider": "Local", "yardstick_usd": 113.95, "calls": 2405, "prompt_m": 250.5, "output_m": 1.28}
+      ]
+    },
+    {
+      "day": "2026-12-05",
+      "from": 1796428800,
+      "to": 1796472000,
+      "providers": [
+        {"provider": "Claude", "yardstick_usd": 6.36, "calls": 40, "prompt_m": 18.4, "output_m": 0.04},
+        {"provider": "Codex", "yardstick_usd": 0.17, "calls": 4, "prompt_m": 0.4, "output_m": 0.01},
+        {"provider": "Antigravity", "yardstick_usd": null, "calls": 1, "prompt_m": 0.1, "output_m": 0.01},
+        {"provider": "Local", "yardstick_usd": 6.78, "calls": 143, "prompt_m": 14.9, "output_m": 0.08}
+      ]
+    }
+  ]
+}

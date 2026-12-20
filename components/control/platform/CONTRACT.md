@@ -1,5 +1,11 @@
 # Platform state v1
 
+## Incident review
+
+The in-process [incident history and recording simulator](../../../docs/units/incident-history.md)
+uses existing event, audit and notification control records. It adds no service or migration.
+Rule transitions retain their opening subject through grouped repeats and recovery.
+
 ## Ownership and durability
 
 The platform alone owns incidents, canonical intake, approvals, execution claims,

@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:local-observe:schema:v1/inheritance.json",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "resources", "monitoring"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "resources": {
+      "type": "array", "maxItems": 10000,
+      "items": {
+        "oneOf": [
+          {"$ref": "urn:local-observe:schema:v1/declared.json#/properties/resources/items"},
+          {"$ref": "#/$defs/group_resource"}
+        ]
+      }
+    },
+    "monitoring": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "profiles", "groups", "resources"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "profiles": {
+          "type": "object", "maxProperties": 100,
+          "propertyNames": {"$ref": "#/$defs/profile_name"},
+          "additionalProperties": {"$ref": "#/$defs/profile"}
+        },
+        "groups": {
+          "type": "object", "maxProperties": 10000,
+          "propertyNames": {"$ref": "urn:local-observe:schema:v1/common.json#/$defs/uuid"},
+          "additionalProperties": {"$ref": "#/$defs/group_overlay"}
+        },
+        "resources": {
+          "type": "object", "maxProperties": 10000,
+          "propertyNames": {"$ref": "urn:local-observe:schema:v1/common.json#/$defs/uuid"},
+          "additionalProperties": {"$ref": "#/$defs/resource_overlay"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "profile_name": {
+      "type": "string", "minLength": 1, "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9-]{0,63}$",
+      "description": "The selector a group uses for a profile in monitoring.profiles."
+    },
+    "properties": {
+      "type": "object", "maxProperties": 100,
+      "propertyNames": {"type": "string", "minLength": 1, "maxLength": 128},
+      "additionalProperties": {
+        "type": "object", "maxProperties": 100,
+        "propertyNames": {"type": "string", "minLength": 1, "maxLength": 128},
+        "additionalProperties": {"type": ["string", "number", "boolean", "null"], "maxLength": 2048}
+      },
+      "description": "A two-level map of scalar property fields, merged field by field."
+    },
+    "group_resource": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "name", "aliases", "attributes", "relations"],
+      "properties": {
+        "id": {"$ref": "urn:local-observe:schema:v1/common.json#/$defs/uuid"},
+        "kind": {"const": "group"},
+        "name": {"$ref": "urn:local-observe:schema:v1/common.json#/$defs/text"},
+        "aliases": {"type": "array", "maxItems": 0},
+        "attributes": {"type": "object", "maxProperties": 0},
+        "relations": {
+          "type": "array", "maxItems": 1000, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["type", "target"],
+            "properties": {
+              "type": {"const": "aggregates"},
+              "target": {"$ref": "urn:local-observe:schema:v1/common.json#/$defs/uuid"}
+            }
+          }
+        }
+      },
+      "description": "A group record: identity and aggregate relations only, with no aliases or attributes."
+    },
+    "profile": {
+      "type": "object", "additionalProperties": false,
+      "required": ["version", "eligibility", "properties"],
+      "properties": {
+        "version": {"const": 1},
+        "eligibility": {
+          "type": "object", "additionalProperties": false, "required": ["kinds"],
+          "properties": {
+            "kinds": {
+              "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+              "items": {"enum": ["host", "device", "service", "storage", "endpoint",
+                                 "backup-job", "credential-reference", "group"]}
+            }
+          }
+        },
+        "properties": {"$ref": "#/$defs/properties"}
+      }
+    },
+    "group_overlay": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "priority"],
+      "properties": {
+        "name": {"$ref": "urn:local-observe:schema:v1/common.json#/$defs/text"},
+        "priority": {"type": "integer", "minimum": 0},
+        "profiles": {
+          "type": "array", "maxItems": 100, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/profile_name"}
+        },
+        "properties": {"$ref": "#/$defs/properties"}
+      }
+    },
+    "resource_overlay": {
+      "type": "object", "additionalProperties": false, "anyOf": [{"required": ["properties"]}, {"required": ["profiles"]}],
+      "properties": {
+        "profiles": {
+          "type": "array", "maxItems": 100, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/profile_name"}
+        },
+        "properties": {"$ref": "#/$defs/properties"}
+      }
+    }
+  }
+}

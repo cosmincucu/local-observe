@@ -181,7 +181,8 @@ class Telegram:
             if previous is not None:
                 return previous
             cycle = self.journal.get(cycle_id)
-            require(cycle is not None and cycle['status'] == 'completed' and cycle['coverage'] == 'complete'
+            require(cycle is not None and not cycle.get('recording_only')
+                    and cycle['status'] == 'completed' and cycle['coverage'] == 'complete'
                     and cycle['decision'] == 'tell' and bool(cycle['answer'].get('findings')), 'cycle_not_deliverable')
             reconciliation = strict_json(self.journal.db.execute(
                 'SELECT document FROM observer_reconciliations WHERE epoch=?', (self.epoch,)).fetchone()[0])

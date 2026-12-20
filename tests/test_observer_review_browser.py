@@ -669,5 +669,72 @@ class ObserverReviewBrowserTests(unittest.TestCase):
         asyncio.run(check())
 
 
+    def test_shared_storage_link_and_authenticated_resume(self):
+        from playwright.async_api import async_playwright, expect
+        from test_observer_facts import Replay, NOW, Observer
+        replay = Replay()
+        replay.data['observations'][1]['rows'][0]['body'] = '<img src=x> Slow write'
+        replay.data['observations'][1]['rows'][0]['labels']['password'] = 'masked-value-canary'
+        observer = Observer(replay.config(), self.case.journal, sources=replay,
+                            model=replay.model(), clock=lambda: NOW)
+        observer.run('storage-hour')
+        context = dict(replay.data['context'], console='https://console.example.test/',
+                       native={replay.config().sources[0].resource_id:
+                               {'label': 'Store overview', 'url': 'https://native.example.test/store'}})
+        app = with_ui(create_app(self.case.store, review.CREDENTIALS, {}, observer_review=self.case.state,
+                                 review_context=lambda key: context if key == 'storage-hour' else {}))
+
+        async def check():
+            async with async_playwright() as pw:
+                browser = await pw.chromium.launch(executable_path=os.environ['LO_TEST_BROWSER'])
+                try:
+                    async with session(browser, app, DESKTOP) as desktop:
+                        await self.start(desktop)
+                        page = await self.open_record(desktop, 'storage-hour', 'retained')
+                        box = page.locator('#observer-record')
+                        for text in ('78.1', 'per_disk_queue', 'Unverified hypothesis', 'Affected callers',
+                                     '6,6.2', 'Store overview'):
+                            await expect(box).to_contain_text(text)
+                        await box.get_by_role('button', name=re.compile('78.1')).click()
+                        await expect(box.locator('details[open]')).to_contain_text('84.2')
+                        link = await box.get_by_text('Resume storage-hour').get_attribute('href')
+                        self.assertEqual(link, ORIGIN + '/#investigation=storage-hour')
+                        self.assertEqual(await box.get_by_text('Ask in Console').get_attribute('href'),
+                                         'https://console.example.test/#investigation=storage-hour')
+                        self.assertEqual(self.submits(desktop), [])
+                        await self.fits(desktop, DESKTOP)
+                    async with session(browser, app, PHONE) as phone:
+                        page = phone['page']
+                        await page.goto(link)
+                        await self.sign_in(phone)
+                        await expect(page.locator('#observer-record')).to_contain_text('78.1')
+                        await self.fits(phone, PHONE)
+                        record = await page.locator('#observer-record').text_content()
+                        self.assertIn('<redacted>', record)
+                        self.assertNotIn('masked-value-canary', record)
+                        self.assertEqual(await page.locator('#observer-record img').count(), 0)
+                        self.assertEqual(self.submits(phone), [])
+                        await self.grade(phone, 'useful', 'correct')
+                        await page.locator('#observer-answer').fill(CORRECTION)
+                        await page.locator('#observer-submit').click()
+                        await expect(page.locator('#observer-feedback')).to_contain_text('Review recorded')
+                        body = self.submits(phone)[0]
+                        retry = await phone['client'].post(observer_review.FEEDBACK_ROUTE, json=body,
+                                                           headers=self.human)
+                        self.assertEqual(retry.status_code, 200)
+                        self.assertEqual(len(self.reviews('storage-hour')), 1)
+                    async with session(browser, app, PHONE) as denied:
+                        await denied['page'].goto(link)
+                        await self.sign_in(denied, review.READER['token'])
+                        await quiesce(denied['page'])
+                        await expect(denied['page'].locator('#observer-record')).to_be_empty()
+                        self.assertEqual(self.submits(denied), [])
+                finally:
+                    await browser.close()
+
+        asyncio.run(check())
+        self.assertFalse(self.case.journal.replay('storage-hour')['delivery']['external_send'])
+
+
 if __name__ == '__main__':
     unittest.main()

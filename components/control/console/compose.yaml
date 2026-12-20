@@ -1,0 +1,187 @@
+# local-observe Console. Optional: nothing else in the product depends on it, and the telemetry
+# foundation and rule notifications run without it. CONTRACT.md describes every setting here.
+#
+# The console alone gives the inbox (Needs you, Running) and the push settings. The profiles add:
+#   assistant   the relay to an agent harness, which turns the Chat tab on
+#   fixture     a deterministic stand-in harness and a relay pointed at it, for installation
+#               tests only. Use one profile or the other, not both: each provides the relay
+#               the console reaches as `console-relay`.
+services:
+  console:
+    image: ${LO_CONSOLE_IMAGE:?pin the console image}
+    pull_policy: never
+    user: "65532:65532"
+    read_only: true
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=33554432"]
+    environment:
+      # What the assistant is called until the operator renames it in Settings.
+      LO_CONSOLE_ASSISTANT_NAME: ${LO_CONSOLE_ASSISTANT_NAME:-Assistant}
+      # The address people open, for links in notifications and summaries. Required.
+      LO_CONSOLE_PUBLIC_URL: ${LO_CONSOLE_PUBLIC_URL:?the console's https origin}
+      # The platform's own identity route. The console keeps no accounts: every sign-in and
+      # every remembered device is checked here. Must be https and end in /v1/me.
+      LO_CONSOLE_HUMAN_IDENTITY_URL: ${LO_CONSOLE_HUMAN_IDENTITY_URL:?the platform /v1/me URL over https}
+      # The one human identity the platform names for the operator.
+      LO_CONSOLE_HUMAN_IDENTITY: ${LO_CONSOLE_HUMAN_IDENTITY:?the operator identity}
+      LO_CONSOLE_INBOX_ENABLED: "1"
+      LO_CONSOLE_CHAT_ENABLED: ${LO_CONSOLE_CHAT_ENABLED:-}
+      LO_CONSOLE_CHAT_RELAY_URL: ${LO_CONSOLE_CHAT_RELAY_URL:-}
+      # Optional Chat features, each off unless set to 1. The trace and additions also need
+      # the relay's own switch below; reasoning needs the trace.
+      LO_CONSOLE_CHAT_TRACE_ENABLED: ${LO_CONSOLE_CHAT_TRACE_ENABLED:-}
+      LO_CONSOLE_CHAT_REASONING_ENABLED: ${LO_CONSOLE_CHAT_REASONING_ENABLED:-}
+      LO_CONSOLE_CHAT_STEER_ENABLED: ${LO_CONSOLE_CHAT_STEER_ENABLED:-}
+      # How long a remembered device stays signed in without being used (1 to 365 days).
+      LO_CONSOLE_SESSION_DAYS: ${LO_CONSOLE_SESSION_DAYS:-30}
+      LO_CONSOLE_SESSION_FILE: /run/console-sessions/sessions.json
+      # Push is off until both are set: the device names allowed to subscribe, and the VAPID
+      # contact (a mailto: or https: URL) a push service may use to reach this installation.
+      LO_CONSOLE_DEVICES: ${LO_CONSOLE_DEVICES:-}
+      LO_CONSOLE_SUBJECT: ${LO_CONSOLE_SUBJECT:-}
+      # Domains an https link in a message may point at. Empty: links into the console only.
+      LO_CONSOLE_LINK_DOMAINS: ${LO_CONSOLE_LINK_DOMAINS:-}
+      # Optional views. Unset, each tab says it is not set up.
+      LO_CONSOLE_USAGE_FILE: ${LO_CONSOLE_USAGE_FILE:-}
+      LO_CONSOLE_TERMINAL_HOSTS: ${LO_CONSOLE_TERMINAL_HOSTS:-}
+      LO_CONSOLE_TERMINAL_TTYS: ${LO_CONSOLE_TERMINAL_TTYS:-}
+      LO_CONSOLE_TERMINAL_TOKEN_FILE: ${LO_CONSOLE_TERMINAL_TOKEN_FILE:-}
+      # Credential files, all in the read-only directory mounted below. A file that is absent
+      # turns its feature off; none of these values is ever an environment variable.
+      LO_CONSOLE_CHAT_RELAY_TOKEN_FILE: /run/console-chat/relay.token
+      LO_CONSOLE_CHAT_PRODUCERS_FILE: /run/console-chat/producers.json
+      LO_CONSOLE_INBOX_READERS_FILE: /run/console-chat/readers.json
+      LO_CONSOLE_INBOX_ADMIN_TOKEN_FILE: /run/console-chat/inbox-admin.token
+    ports:
+      - "127.0.0.1:${LO_CONSOLE_PORT:-4178}:4178"
+    volumes:
+      - console-data:/data
+      - type: bind
+        # Remembered sign-ins are mirrored here and nowhere else. The source is a directory on
+        # the HOST's memory filesystem (under /run), so it outlives a restart or a replacement
+        # of this container and is gone when the host restarts; it is never on disk and never
+        # in a backup. It must exist, belong to UID 65532 and be mode 0700 before the console
+        # starts (CONTRACT.md has the two commands); an absent directory stops the start. The
+        # console writes there only when it really is memory-backed and says which at start.
+        source: ${LO_CONSOLE_SESSIONS_DIR:-/run/lo-console-sessions}
+        target: /run/console-sessions
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${LO_CONSOLE_CREDENTIALS_DIR:?directory holding the console credential files}
+        target: /run/console-chat
+        read_only: true
+        bind: {create_host_path: false}
+
+  console-relay:
+    profiles: [assistant]
+    image: ${LO_CONSOLE_IMAGE:?pin the console image}
+    pull_policy: never
+    user: "65532:65532"
+    read_only: true
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [python, relay.py]
+    # The image's own probe asks port 4178, which is the console's. The relay answers on 8643.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8643/health',timeout=5).status==200 else 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    environment:
+      RELAY_BIND: 0.0.0.0
+      RELAY_PORT: "8643"
+      # The agent harness this installation runs. Required with this profile: with it unset
+      # the relay says so and does not start. It never falls back to the test stand-in.
+      RELAY_AGENT_UPSTREAM: ${LO_CONSOLE_AGENT_UPSTREAM:-}
+      # Off unless 1: read what a run has done so far, and add text to a working run.
+      RELAY_EVENTS: ${LO_CONSOLE_RELAY_EVENTS:-}
+      RELAY_STEER: ${LO_CONSOLE_RELAY_STEER:-}
+      RELAY_TOKEN_FILE: /run/console-chat/relay.token
+      RELAY_AGENT_KEY_FILE: /run/console-chat/agent-api.key
+    volumes:
+      - type: bind
+        source: ${LO_CONSOLE_CREDENTIALS_DIR:?directory holding the console credential files}
+        target: /run/console-chat
+        read_only: true
+        bind: {create_host_path: false}
+
+  console-fixture-relay:
+    # The same relay, written out again (this file uses no YAML anchors), pointed at the
+    # stand-in below and reachable under the same name.
+    profiles: [fixture]
+    image: ${LO_CONSOLE_IMAGE:?pin the console image}
+    pull_policy: never
+    user: "65532:65532"
+    read_only: true
+    restart: "no"
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [python, relay.py]
+    # The image's own probe asks port 4178, which is the console's. The relay answers on 8643.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8643/health',timeout=5).status==200 else 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    networks:
+      default:
+        aliases: [console-relay]
+    environment:
+      RELAY_BIND: 0.0.0.0
+      RELAY_PORT: "8643"
+      RELAY_AGENT_UPSTREAM: http://console-fixture-harness:8642
+      RELAY_TOKEN_FILE: /run/console-chat/relay.token
+      RELAY_AGENT_KEY_FILE: /run/console-chat/agent-api.key
+    volumes:
+      - type: bind
+        source: ${LO_CONSOLE_CREDENTIALS_DIR:?directory holding the console credential files}
+        target: /run/console-chat
+        read_only: true
+        bind: {create_host_path: false}
+
+  console-fixture-harness:
+    # A test stand-in, not an assistant: it answers from a script and executes nothing.
+    profiles: [fixture]
+    image: ${LO_CONSOLE_IMAGE:?pin the console image}
+    pull_policy: never
+    user: "65532:65532"
+    read_only: true
+    restart: "no"
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [python, fixture_harness.py]
+    # Its own probe, on its own port. Every route of the stand-in needs the key, so the probe
+    # asks only whether it is listening.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8642), 5).close()"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    environment:
+      FIXTURE_HARNESS_BIND: 0.0.0.0
+      FIXTURE_HARNESS_PORT: "8642"
+      FIXTURE_HARNESS_KEY_FILE: /run/console-chat/agent-api.key
+    volumes:
+      - type: bind
+        source: ${LO_CONSOLE_CREDENTIALS_DIR:?directory holding the console credential files}
+        target: /run/console-chat
+        read_only: true
+        bind: {create_host_path: false}
+
+volumes:
+  console-data: {}

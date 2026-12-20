@@ -779,6 +779,8 @@ function readState(answer, forbidden, refused) {
 
 function listState(code, text) {
   const line = $("observer-summary");
+  $("observer-coverage").hidden = code !== "ready";
+  if (code !== "ready") $("observer-coverage").textContent = "";
   line.dataset.state = code;
   line.textContent = text === undefined ? OBSERVER_STATES[code] : text;
   line.hidden = !line.textContent;
@@ -837,6 +839,9 @@ async function refreshCycles(older) {
   cycles.next = page.truncated ? page.next_after : null;
   cycles.total = page.total_cycles;
   render();
+  const gaps = cycles.rows.filter(row => row.coverage !== "complete").length;
+  const unreviewed = cycles.rows.filter(row => row.review !== "reviewed").length;
+  $("observer-coverage").textContent = "Listed here · " + gaps + " coverage gaps · " + unreviewed + " not reviewed.";
   listState("ready", OBSERVER_STATES.ready(cycles.rows.length, cycles.total, Boolean(cycles.next)));
 }
 
@@ -890,7 +895,9 @@ function renderCycles() {
     const note = row.queue_reason ? word(row.queue_reason)
       : row.reviewable ? "" : "cannot be graded yet";
     const tr = document.createElement("tr");
-    [[row.cycle_id, ""], [[row.decision, row.coverage, row.status].map(word).join(" / "),
+    [[row.cycle_id, ""], [[row.status === "failed" ? "failed" : row.coverage === "partial" ? "partial"
+        : row.status === "skipped" ? "missing" : row.findings || row.decision === "tell" ? "finding" : row.decision,
+        row.coverage, row.status].map(word).join(" / "),
         "pill " + (OBSERVER_PILLS[row.status] || "")],
       [grade + (note ? " (" + note + ")" : ""), "pill " + (row.review === "reviewed" ? "resolved" : "pending")]]
       .forEach(([text, className]) => {
@@ -1049,7 +1056,7 @@ function loadRecord(cycleId, mine, keepAnswers, keepMessage) {
   if (!keepAnswers && !keepMessage) reviewFeedback("idle");
   reviewState(keepAnswers ? "reloading" : "reading");
   $("observer-reload").disabled = true;
-  observerRequest(OBSERVER_CYCLE + "?cycle_id=" + cycleId).then((answer) => {
+  observerRequest(OBSERVER_CYCLE + "?cycle_id=" + cycleId + "&view=review").then((answer) => {
     if (!observerCurrent(mine, session, login, cycleId)) return;
     observer.loading = false;
     if (answer.answer === "session") return signout();
@@ -1070,7 +1077,8 @@ function loadRecord(cycleId, mine, keepAnswers, keepMessage) {
 function reviewRecord(body, cycleId) {
   const keys = ["schema_version", "cycle_sha256", "reviewable", "latest_feedback_id", "feedback_total",
     "feedback_truncated", "replay"];
-  if (!exactKeys(body, keys) || body.schema_version !== 1) return null;
+  keys.push("experience");
+  if (!exactKeys(body, keys) || body.schema_version !== 1 || body.experience?.cycle_id !== cycleId) return null;
   if (!isDigest(body.cycle_sha256) || typeof body.reviewable !== "boolean") return null;
   if (!Number.isInteger(body.feedback_total) || body.feedback_total < 0) return null;
   if (typeof body.feedback_truncated !== "boolean") return null;
@@ -1087,7 +1095,7 @@ function reviewRecord(body, cycleId) {
   if (body.latest_feedback_id !== null
       && (replay.feedback.length === 0 || last.feedback_id !== body.latest_feedback_id)) return null;
   return { cycle: cycleId, digest: body.cycle_sha256, reviewable: body.reviewable, latest: body.latest_feedback_id,
-    total: body.feedback_total, truncated: body.feedback_truncated, replay };
+    total: body.feedback_total, truncated: body.feedback_truncated, experience: body.experience, replay };
 }
 
 function heading(text) {
@@ -1119,10 +1127,98 @@ function facts(target, entries) {
 // Retained data, rendered as data. `labels` is a nested object or array and `rationale` is model prose
 // that may hold shell metacharacters or markup-looking bytes: both go through `textContent`, so what an
 // operator reads is exactly what the journal kept and nothing becomes a node.
+function openInvestigation() {
+  const id = /^#investigation=([A-Za-z0-9][A-Za-z0-9_.-]{0,79})$/.exec(globalThis.location?.hash || "")?.[1];
+  if (!token || !id || $("detail").open) return false;
+  document.querySelector('[data-view="investigations"]').click();
+  inspectCycle({cycle_id: id}); // A bookmarked record may be older than the first page.
+  return true;
+}
+globalThis.addEventListener?.("hashchange", openInvestigation);
+
+function renderExperience(record, box) {
+  const v = record.experience;
+  const link = location.origin + "/#investigation=" + record.cycle;
+  const jump = (label, url) => {
+    const a = document.createElement("a");
+    a.textContent = label;
+    a.href = url;
+    a.rel = "noreferrer noopener";
+    a.target = "_blank";
+    a.className = "observer-link";
+    box.append(a);
+  };
+  const related = (target, id, label) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = () => {
+      $("detail").close();
+      document.querySelector('[data-view="' + target + '"]').click();
+      $("search").value = id;
+      render();
+    };
+    box.append(b);
+  };
+  box.append(heading(word(v.outcome.outcome)), plain(v.outcome.reason));
+  jump("Resume " + record.cycle, link);
+  if (v.console) jump("Ask in Console", v.console + "#investigation=" + record.cycle);
+  box.append(heading("Coverage and resources"));
+  for (const item of v.coverage.sources) {
+    box.append(plain(item.source + " · " + item.resource_id + " · " + item.rows + " rows · " + item.coverage));
+    if (item.resource_id) related("inventory", item.resource_id, "Find " + item.source + " in Inventory");
+    if (item.resource_name) facts(box, [["Resource", item.resource_name], ["Host", item.host_name],
+      ["Depends on", item.upstream_name], ["Used by", item.downstream_name]]);
+  }
+  if (!v.topology.edges.length && !v.coverage.sources.some(item => item.upstream_name))
+    box.append(plain("No dependency information is available for this investigation."));
+  if (!v.coverage.complete) box.append(plain("Incomplete coverage. " + v.coverage.missing_inputs.join(", ")));
+  for (const item of v.native_views) if (item.url) jump(item.label + " · " + item.resource_id, item.url);
+  box.append(heading("Changes since last review"));
+  if (v.last_review) {
+    jump("Last reviewed cycle · " + v.last_review.at, location.origin + "/#investigation=" + v.last_review.cycle_id);
+    if (!v.changes.changes.some(row => row.since_previous !== null))
+      box.append(plain("No later matching series to compare with that review."));
+  } else box.append(plain("There is no earlier review to compare against."));
+  for (const row of v.changes.changes) {
+    if (row.delta === null && row.since_previous === null) continue;
+    box.append(plain((row.metric || row.source) + " · " + row.resource_id + " " + (row.labels || "")
+      + (row.since_previous !== null ? " · Since review " + row.previous + " → " + row.last : "")
+      + (row.delta !== null ? " · This window " + row.first + " → " + row.last + " (Δ " + row.delta + ")" : "")));
+  }
+  box.append(heading("Cited evidence"));
+  for (const fact of v.cited.slice(0, OBSERVER_ROWS)) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = (fact.contrary ? "Contrary evidence · " : "") + fact.source + " · " + fact.resource_id
+      + " · " + fact.field + (fact.calculation === "delta" ? " change " : " ") + fact.value;
+    b.onclick = () => {
+      const detail = Array.from(box.querySelectorAll("details")).find(d => d.dataset.evidence === fact.evidence_id);
+      if (!detail) return;
+      detail.open = true;
+      const row = record.replay.evidence.find(item => item.evidence_id === fact.evidence_id)?.rows?.[fact.row_index];
+      if (row) detail.querySelector("pre").textContent = "Cited row " + fact.row_index + "\n"
+        + JSON.stringify(row, null, 2) + "\n" + detail.dataset.original;
+      detail.scrollIntoView({block:"center"});
+    };
+    box.append(b);
+  }
+  if (v.unresolved_citations.length) box.append(plain("Some citations could not be resolved."));
+  if (v.hypothesis.text) box.append(heading("Unverified hypothesis"), plain(v.hypothesis.text));
+  box.append(heading("Topology and impact"), plain(v.impact.text));
+  for (const edge of v.topology.edges) box.append(plain(edge.caller + " uses " + edge.uses + " (declared)"));
+  for (const item of v.observations) {
+    facts(box, Object.entries(item).map(([k, value]) => [word(k), String(value)]));
+    if (item.incident_id) related("incidents", item.incident_id, "Open incident " + item.incident_id);
+  }
+  box.append(heading("Next check"), plain(v.next_check.text), heading("Retained record"));
+}
+
 function renderRecord(record) {
   const replay = record.replay;
   const box = $("observer-record");
   box.replaceChildren();
+  renderExperience(record, box);
   facts(box, [
     ["Cycle", record.cycle], ["Status", readable(replay.status)], ["Coverage", readable(replay.coverage)],
     ["Decision", readable(replay.decision)], ["Mode", readable(replay.mode)],
@@ -1156,6 +1252,8 @@ function renderRecord(record) {
       isObject(item) ? { ...item, rows: rows.slice(0, OBSERVER_ROWS) } : {}, null, 2)
       + (rows.length > OBSERVER_ROWS
         ? "\n\u2026 " + (rows.length - OBSERVER_ROWS) + " more row(s) retained, not listed." : "");
+    block.dataset.original = pre.textContent;
+    block.dataset.evidence = item?.evidence_id || "";
     block.append(title, pre);
     box.append(block);
   }
@@ -1377,7 +1475,7 @@ $("login-form").onsubmit = async (event) => {
     $("login-error").textContent = "";
     $("login").close();
     await loadMode();
-    await refresh();
+    if (mine === generation && !openInvestigation()) await refresh();
   } catch (error) {
     signout();
     $("login-error").textContent = error.message;

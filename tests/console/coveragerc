@@ -1,0 +1,11 @@
+# Coverage of the console tier. The tests load the shipped files by path, so the measurement is
+# of the directory, not of an importable package. The floor is the explicit --fail-under in the
+# workflow, so one number exists in one place.
+[run]
+source = local_observe/console
+branch = True
+omit = */static/*
+relative_files = True
+
+[report]
+omit = */static/*

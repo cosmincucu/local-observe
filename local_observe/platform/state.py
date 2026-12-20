@@ -1335,16 +1335,24 @@ class Store:
                         connection.execute('UPDATE incidents SET updated_at=? WHERE id=?',
                                            (utc_text(now), incident_id))
                     else:
+                        # The incident is resolved by its last open member, and that member is not
+                        # necessarily the condition that opened the group. `last_event_id` is the
+                        # incident's subject, so only the anchor's own verdict may move it; every other
+                        # member's final recovery still moves `updated_at` and closes the incident.
                         connection.execute("UPDATE incidents SET status='resolved',updated_at=?,"
-                                           'last_event_id=CASE WHEN condition_key=? THEN ? ELSE last_event_id END'
-                                           ' WHERE id=?', (utc_text(now), key, event_id, incident_id))
+                                           ' last_event_id=CASE WHEN condition_key=? THEN ?'
+                                           ' ELSE last_event_id END WHERE id=?',
+                                           (utc_text(now), key, event_id, incident_id))
                     transition = 'resolved' if not open_members else None
                 elif incident_id:
-                    # Refresh the subject only from its own condition. Other members retain their
-                    # current verdict in conditions/events without changing the incident's identity.
+                    # A repeat of a member is a fact about the group, not a new subject. The guard keeps
+                    # `last_event_id` on the condition that opened the incident, which is what escalation
+                    # and dependency suppression read as the cause; without it the most recent symptom
+                    # becomes the incident's identity and a retried member can move it again.
                     connection.execute('UPDATE incidents SET updated_at=?,'
-                                       'last_event_id=CASE WHEN condition_key=? THEN ? ELSE last_event_id END'
-                                       ' WHERE id=?', (utc_text(now), key, event_id, incident_id))
+                                       ' last_event_id=CASE WHEN condition_key=? THEN ?'
+                                       ' ELSE last_event_id END WHERE id=?',
+                                       (utc_text(now), key, event_id, incident_id))
                 connection.execute('INSERT OR REPLACE INTO conditions VALUES (?,?,?,?,?)',
                     (key, watermark, event_id, event['status'],
                      None if event['status'] == 'resolved' else incident_id))

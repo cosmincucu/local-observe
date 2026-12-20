@@ -179,7 +179,7 @@ class Config:
     retrieval_bytes: int = 8192
 
     def __post_init__(self):
-        require(type(self.schema_version) is int and self.schema_version == 1, 'unsupported_config_version')
+        require(type(self.schema_version) is int and self.schema_version in (1, 2), 'unsupported_config_version')
         bounds = {'cadence_seconds': (60, 86400), 'window_seconds': (60, 86400), 'max_sources': (1, 20),
                   'max_result_bytes': (1024, 65536), 'max_model_calls': (0, 4),
                   'max_cycle_seconds': (1, 600), 'max_rows': (1, 2000), 'max_age_seconds': (1, 86400),

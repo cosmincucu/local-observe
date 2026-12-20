@@ -51,6 +51,155 @@ it replaces an index of this product at any schema version and still refuses
 to overwrite a file that is not one. Version 1 files cannot be read at all, so
 there is no window in which an old index serves an old answer.
 
+## Preview inherited settings
+
+To check one resource before deployment, load an extended declaration and resolve
+its UUID. This preview runs offline and leaves the index unchanged. Keep the
+ordinary inventory for the CLI, API and index builder. These still reject group
+records and the extra `monitoring` block.
+
+```python
+from local_observe.inventory.inheritance import resolve
+from local_observe.inventory.validation import read_document
+
+document = read_document("preview.yaml")
+settings = resolve(document, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1")
+```
+
+Save this synthetic example as `preview.yaml`.
+
+```yaml
+schema_version: 1
+resources:
+  - {id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1, kind: host, name: sample-host,
+     aliases: [], attributes: {}, relations: []}
+  - {id: cccccccc-cccc-4ccc-8ccc-ccccccccccc3, kind: group, name: child,
+     aliases: [], attributes: {},
+     relations: [{type: aggregates, target: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1}]}
+  - {id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2, kind: group, name: parent,
+     aliases: [], attributes: {},
+     relations: [{type: aggregates, target: cccccccc-cccc-4ccc-8ccc-ccccccccccc3}]}
+monitoring:
+  schema_version: 1
+  profiles:
+    sample:
+      version: 1
+      eligibility: {kinds: [host]}
+      properties: {probe: {interval: 300, enabled: true}}
+  groups:
+    bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2: {name: parent, priority: 50, profiles: [sample],
+      properties: {probe: {interval: 450}}}
+    cccccccc-cccc-4ccc-8ccc-ccccccccccc3: {name: child, priority: 50,
+      properties: {probe: {interval: 600}}}
+  resources:
+    aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1: {properties: {probe: {interval: 1200}}}
+```
+
+The host gets `{"probe": {"enabled": true, "interval": 1200}}`. Set
+`monitoring.resources` to `{}` and the child group supplies 600 instead.
+Renaming a resource or reordering records preserves its UUID and settings.
+
+Each group needs a matching entry in `monitoring.groups` with a name and
+nonnegative integer priority. A group points to its members with `aggregates`.
+Profiles apply only to listed resource kinds. Each property maps field names
+to scalar values. For each field the first applicable level wins.
+
+1. Explicit resource setting.
+2. Explicit group setting.
+3. Profile selected by the resource.
+4. Profile selected by a group.
+
+Within a group level, a descendant that contributes the field takes precedence
+over its own ancestors. Among the remaining groups the highest priority wins.
+Equal values agree. Different values tied at the winning priority raise
+`InvalidInventory`. Resolve the tie with an explicit resource setting or a
+different priority. An override resolves only the fields it sets.
+
+The preview rejects cycles, missing references, credential-like field names
+and malformed declarations. Use `schemas/inheritance.json` for the extended
+format. Ordinary resources still follow `schemas/declared.json`. To stop
+using the preview, keep using the original declaration. No migration is needed.
+
+## Preview missing telemetry for hosts
+
+Use `local_observe.inventory.silence.preview(document, stamps)` with an extended
+declaration containing only hosts and groups. The result contains one decision
+per host and a list of rules with sorted resource UUIDs. The preview runs
+offline. It reads no collectors, writes no rules and sends no notifications.
+
+For example, add a hostname alias to the host in the previous example and
+define a default on the existing profile.
+
+```python
+from local_observe.inventory.silence import preview
+
+host = document["resources"][0]
+host["aliases"] = [{"type": "hostname", "value": "sample.example"}]
+document["monitoring"]["profiles"]["sample"]["properties"]["silence_alert"] = {
+    "verdict": "alert", "rule": "Missing CPU samples", "identify_by": "resource_id",
+    "metric": "system.cpu.load_average.1m", "severity": "warning",
+    "lane": "page", "missing_for_seconds": 300,
+}
+report = preview(document, {"sample.example": host["id"]})
+```
+
+Supply the hostname-to-UUID mapping from a separate check of collector
+configuration. The example uses synthetic evidence. An alerting host identified by
+`resource_id` needs at least one matching hostname stamp. Unknown aliases, conflicting
+identities and missing evidence cause `InvalidInventory`. Rule names must agree on
+the identity label, the signal, positive integer timeout in seconds, severity and lane. The lane
+is a label only. The preview has no recipients or delivery configuration.
+
+To opt out, set the host's `silence_alert` to
+`{"verdict": "off", "category": "maintenance", "reason": "Planned outage"}`.
+Use distinct host names within each rule and a reason of at least 12 characters.
+Quote `"off"` in YAML. The host retains its category and reason without a
+deadline, rule membership or required stamp. Correct refused declarations
+and rerun the preview. Existing settings and stored data remain unchanged.
+
+### Alternative metric labels
+
+A host whose collector series is named by a metric label instead of the resource UUID
+declares that label and value in its own `monitoring.resources` overlay, and the caller
+supplies matching evidence keyed by the host UUID. Only the direct overlay may declare a
+value. A value inherited from a profile or group setting is refused.
+
+```python
+from local_observe.inventory.silence import preview
+
+document["monitoring"]["resources"].setdefault(host["id"], {"properties": {}})[
+    "properties"]["silence_alert"] = {
+        "identify_by": "instance", "value": "sample.example:9100",
+    }
+label_evidence = {host["id"]: {"metric": "system.cpu.load_average.1m",
+                                "identify_by": "instance",
+                                "value": "sample.example:9100"}}
+report = preview(document, {}, label_evidence=label_evidence)
+```
+
+Obtain the evidence from an observation outside the declaration. Copying a setting into
+the evidence record would hide a wrong label. The preview checks agreement only. It
+cannot verify the source or freshness of the observation.
+
+If a group opts out, a host can still declare a complete alternative alert in its
+own overlay. Supply all eight fields there, including the verdict, rule, metric,
+label, value, severity, lane and deadline. The inherited opt-out reason and category
+then apply only to the group default. A partial override or a reason or category
+on the alert itself is refused.
+
+The alert needs no stamp, and a stamp never substitutes for the evidence. Each evidence
+record carries exactly `metric`, `identify_by` and `value` as nonblank text and must equal
+the effective metric, label and value. Missing, malformed, extra or mismatched evidence
+is refused, as is evidence for a host that keeps its UUID identity or has opted out.
+
+An alternative alerting row adds `value`, and its rule adds a `values` mapping from UUID
+to value while keeping the same sorted UUID list. Rule members must agree on the label
+and the other neutral settings, so a host using a different label belongs in its own
+rule. Duplicate values within one rule and repeated metric-label-value series are
+refused. Refusal messages never repeat the evidence text. Rules without alternatives
+keep their previous shape, and `resource_id` alerts still require a stamp and may not
+declare a value.
+
 ## The provider contract
 
 A discovery source implements `discovery.Provider`: `observe()` returns

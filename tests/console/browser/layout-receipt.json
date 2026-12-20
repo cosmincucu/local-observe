@@ -1,0 +1,29 @@
+{
+  "browser": "Google Chrome 158.0.8127.88",
+  "counts": {
+    "measurements": 1129,
+    "transitions": 180,
+    "viewports": 660,
+    "views": 20
+  },
+  "date": "2026-12-05",
+  "digest": "0cbf796af5e51ee921cc6265ccb4de67cce794c897682be480470f46db2e8bdd",
+  "inputs": {
+    "local_observe/console/chat.py#HEAD_MARKUP": "31ba5aa4955e6a50edf319a8a8a9281c00df4a15ae9b1e19de6de46b2462f3bb",
+    "local_observe/console/inbox.py#HEAD_MARKUP": "7463233d8ae3ba19373571fd20a42a8262ccccfe8712547e602f7a36bb147cf4",
+    "local_observe/console/inbox.py#TABS_MARKUP": "2b00b4d2c95b556bdfbbf712390740897f7ab41249bd6e8fa5f32ee7d6b35c14",
+    "local_observe/console/static/app.js": "74448537a4f01b01017f6b5f52bb30ff36caf258d9da71d13b31a8558eab46f8",
+    "local_observe/console/static/chat.css": "cd748755a80d57d00e377b5580b666a53419c66110248f20748081d908e09965",
+    "local_observe/console/static/chat.js": "e2b1de0592596b00b77a5369be00dca8350f792a85d3198aa45fe7294b28027e",
+    "local_observe/console/static/inbox.css": "988ad75f0753f17b42f3deddd0a665393801af3be6fd12cb253571245df7af93",
+    "local_observe/console/static/inbox.js": "fdcbdaed77af52bf09faff1e9d4e70d935be522348e07340102d58f603bc585a",
+    "local_observe/console/static/index.html": "e5d182383a14f4d58560a8472d8d46491c34acb295fed3555dc5f414ee7a9339",
+    "local_observe/console/static/manifest.webmanifest": "dda2259c303c7345e5d7b8f086900a89b2261d51c9b7338587b349af16f5bd04",
+    "local_observe/console/static/sw.js": "81734aad6f38e35bb8267a6df66a8b54700bc357b589d6e8ab071d199902b1f5",
+    "local_observe/console/static/theme.css": "45cc5d67211ac7b1d9b9384f49873806a85c1c92c8644324d77d71494bc5767a",
+    "local_observe/console/static/theme.js": "1030a1b40d49cbd3ad7f834ef9ceaa3cb80823ca8bba66838975e9b5d85bac2b",
+    "tests/console/browser/display-targets.json": "998c096ed44932563ea045671b2871facc44a51519310725033b9f6bea201062",
+    "tests/console/browser/layout_check.py": "31c8eb644bf3c9a3ce0cea4fb69d4d176693b3b3838d47c0933467f7aa7f8ee8"
+  },
+  "schema_version": 1
+}

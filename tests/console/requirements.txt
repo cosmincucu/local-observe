@@ -1,0 +1,9 @@
+# The console's own test tier. Its tests are pytest functions that load the shipped files from
+# local_observe/console/, so this tier installs the console image's locked dependencies
+# (components/control/console/requirements.lock, with hashes) and then these pins.
+pytest==9.2.0
+pluggy==1.7.0
+iniconfig==2.3.1
+packaging==26.4
+pygments==2.21.0
+coverage==7.16.0

@@ -1,0 +1,9 @@
+name: console-trace
+version: 1.0.0
+description: "Console chat trace: keeps a bounded, secret-masked excerpt of what each tool returned and of the model's thinking for Chat turns, in a spool the chat relay reads. Observes only; changes nothing the assistant does."
+author: local-observe
+provides_hooks:
+  - on_stream_start
+  - on_stream_delta
+  - on_stream_end
+  - post_tool_call

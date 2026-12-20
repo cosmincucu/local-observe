@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "about": "The screens the console must work on. Read by tests/console/browser/layout_check.py; what is and is not measured is in components/control/console/conformance.md. Sizes are CSS pixels of the viewport, width x height. They are SAMPLES of each class, not devices to design for: no rule in the app may name one of them.",
+  "width_classes": [
+    {"name": "compact", "min": 320, "max": 599, "means": "a phone upright, the cover screen of a foldable, a narrow desktop window"},
+    {"name": "medium", "min": 600, "max": 839, "means": "a foldable opened, a small tablet upright, a phone on its side"},
+    {"name": "expanded", "min": 840, "max": 1199, "means": "a tablet, a foldable opened and on its side, a desktop window"},
+    {"name": "large", "min": 1200, "max": 100000, "means": "a large tablet on its side, a desktop or laptop screen"}
+  ],
+  "short_height_below": 480,
+  "viewports": [
+    {"w": 320, "h": 568, "note": "the narrowest supported width, and a short phone"},
+    {"w": 344, "h": 882, "note": "a narrow, tall cover screen"},
+    {"w": 360, "h": 780, "note": "a phone"},
+    {"w": 393, "h": 852, "note": "a phone"},
+    {"w": 430, "h": 932, "note": "a large phone"},
+    {"w": 440, "h": 956, "note": "a large phone"},
+    {"w": 500, "h": 400, "note": "a small desktop window"},
+    {"w": 667, "h": 375, "note": "a small phone on its side (short)"},
+    {"w": 882, "h": 344, "note": "a cover screen on its side (short)"},
+    {"w": 932, "h": 430, "note": "a large phone on its side (short)"},
+    {"w": 382, "h": 580, "note": "a folding phone's outer screen upright, with the browser's bars showing"},
+    {"w": 594, "h": 368, "note": "a folding phone's outer screen on its side (short)"},
+    {"w": 669, "h": 867, "note": "a folding phone's inner screen upright"},
+    {"w": 951, "h": 585, "note": "a folding phone's inner screen on its side: the shape it has when partly closed like a laptop"},
+    {"w": 385, "h": 571, "note": "one of two windows side by side on a folding phone's inner screen"},
+    {"w": 700, "h": 380, "note": "a wide and very short window: an opened foldable partly closed (short)"},
+    {"w": 800, "h": 360, "note": "a wide and very short window: an opened foldable partly closed (short)"},
+    {"w": 1024, "h": 400, "note": "a wide and very short window: a large foldable or tablet partly covered (short)"},
+    {"w": 600, "h": 960, "note": "the narrowest medium width"},
+    {"w": 673, "h": 841, "note": "a foldable opened, nearly square"},
+    {"w": 700, "h": 500, "note": "a small desktop window"},
+    {"w": 744, "h": 1133, "note": "a small tablet upright"},
+    {"w": 768, "h": 1024, "note": "a tablet upright"},
+    {"w": 820, "h": 1180, "note": "a tablet upright"},
+    {"w": 841, "h": 673, "note": "a foldable opened, on its side"},
+    {"w": 1024, "h": 768, "note": "a tablet on its side"},
+    {"w": 1024, "h": 1366, "note": "a large tablet upright"},
+    {"w": 1180, "h": 820, "note": "a tablet on its side"},
+    {"w": 1280, "h": 720, "note": "a laptop"},
+    {"w": 1366, "h": 1024, "note": "a large tablet on its side"},
+    {"w": 1440, "h": 900, "note": "a laptop"},
+    {"w": 1920, "h": 1080, "note": "a desktop"},
+    {"w": 2560, "h": 1440, "note": "a large desktop"}
+  ],
+  "transitions": [
+    {"from": [344, 882], "to": [673, 841], "note": "a foldable opens while the app is showing"},
+    {"from": [673, 841], "to": [344, 882], "note": "a foldable closes while the app is showing"},
+    {"from": [673, 841], "to": [800, 360], "note": "an opened foldable is partly closed while the app is showing"},
+    {"from": [800, 360], "to": [673, 841], "note": "a partly closed foldable is opened flat again"},
+    {"from": [393, 852], "to": [852, 393], "note": "a phone turns on its side"},
+    {"from": [852, 393], "to": [393, 852], "note": "a phone turns upright"},
+    {"from": [820, 1180], "to": [1180, 820], "note": "a tablet turns"},
+    {"from": [393, 852], "to": [393, 520], "note": "an on-screen keyboard takes the lower part of a phone"},
+    {"from": [1440, 900], "to": [700, 500], "note": "a desktop window is made small"},
+    {"from": [700, 500], "to": [1920, 1080], "note": "a desktop window is made large"}
+  ],
+  "views": ["sign-in", "chat", "chat-scrolled-back", "chat-trace", "chat-live", "chat-live-open",
+    "needs-you", "needs-you-empty", "running", "running-steps", "terminals", "terminal-open", "terminal-pair", "usage", "push",
+    "layout-marking", "approval-review", "unreachable", "chat-moving", "needs-moving"],
+  "browsers": {
+    "checked_by_the_layout_check": ["Chromium (headless)"],
+    "must_work_and_checked_by_hand": [
+      "Safari on iPhone and iPad, as a home-screen app and in the browser",
+      "Firefox on the desktop",
+      "a Chromium-based browser on the desktop"
+    ]
+  }
+}

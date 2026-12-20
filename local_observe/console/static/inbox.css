@@ -1,0 +1,1557 @@
+/* Console inbox — Needs you and Running.
+ *
+ * Loaded only when LO_CONSOLE_INBOX_ENABLED is on (app.py replaces a marker in
+ * index.html). The console is a home-screen app on an iPhone and an iPad and is also
+ * opened in a desktop browser, so the same rules are written for 390 px first and
+ * widened at 560 px: full-width tap targets on the phone, two side-by-side answers on
+ * anything wider, and nothing that needs horizontal scrolling.
+ */
+
+.inbox-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.inbox-tab {
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--k-b9c0d0);
+  background: var(--k-161b25);
+  border: 1px solid var(--k-242a38);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* The selected view is the only one with a filled tab, so the operator can see at a
+   glance which view is on screen. */
+.inbox-tab[aria-selected="true"] {
+  color: #fff;
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+}
+
+.inbox-count {
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--k-10131a);
+  background: var(--k-c9953a);
+  border-radius: 999px;
+}
+
+/* The count's colour is the state it reports: amber for requests
+   that are all optional, red when one blocks a job, blue for live runs. */
+.inbox-count-blocking { color: #fff; background: var(--k-c23b3b); }
+.inbox-count-running { color: #fff; background: var(--k-1060a8); }
+
+.inbox-view[hidden] { display: none; }
+
+/* The header on every tab: when home last answered, Refresh, Sign out. The line sits
+   under the title so the two buttons keep their room on the narrowest screen. */
+header { flex-wrap: wrap; row-gap: 4px; }
+
+.app-link {
+  order: 3;
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--k-8b93a7);
+  overflow-wrap: anywhere;
+}
+
+.app-link-up { color: var(--k-7fd08a); }
+.app-link-down { color: var(--k-d9a94f); }
+
+.app-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.app-actions .app-action {
+  display: block;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.app-actions .app-action[hidden] { display: none; }
+
+.inbox-running-fold { margin: 4px 0 0; }
+
+/* The injected block ships hidden and inbox.js reveals it: with the switch off the
+   script answers 404, so a cached copy of the page shows no dead tabs. */
+.inbox-shell[hidden] { display: none; }
+
+.inbox-item {
+  padding: 14px 0;
+  border-top: 1px solid var(--k-1c2230);
+}
+
+/* The request a link or a notification named is ringed, so it is found at a glance. */
+.inbox-item[data-inbox-target] {
+  border-top-color: var(--k-c9953a);
+  box-shadow: inset 3px 0 0 var(--k-c9953a);
+  padding-left: 10px;
+}
+
+.inbox-item:first-child { border-top: 0; padding-top: 0; }
+
+.inbox-item h3 { margin: 6px 0 4px; font-size: 16px; }
+
+.inbox-headline {
+  margin: 4px 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--k-e8eaf0);
+  overflow-wrap: anywhere;
+}
+
+.inbox-meta {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--k-8b93a7);
+  overflow-wrap: anywhere;
+}
+
+.inbox-warn { color: var(--k-d9a94f); }
+.inbox-fail { color: var(--k-e08080); }
+.inbox-ok { color: var(--k-7fd08a); }
+
+/* A check that did not reach home keeps what was on screen and marks it as not
+   current, so an old list is never read as the answer. */
+#inbox-needs-list[data-not-current],
+#inbox-running-list[data-not-current] {
+  opacity: 0.55;
+}
+
+.inbox-unreachable {
+  display: block;
+  margin: 10px 0;
+  padding: 12px;
+  background: var(--k-241b16);
+  border: 1px solid var(--k-4a3a24);
+  border-radius: 10px;
+}
+
+.inbox-unreachable-said {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--k-e8b464);
+}
+
+.inbox-unreachable-note {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--k-8b93a7);
+}
+
+/* Blocking and optional have to be different at a glance: a filled red label means
+   the work is stopped until the operator answers; a muted one means it can wait. */
+.inbox-kind {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 6px;
+}
+
+.inbox-kind.blocking { color: #fff; background: var(--k-c23b3b); }
+.inbox-kind.optional { color: var(--k-dfe4ef); background: var(--k-2a3242); }
+
+/* The request's own sentence, exactly as the worker wrote it: pre-wrap so its line
+   breaks survive, and wrapping so a long path never runs off the screen. */
+.inbox-exact {
+  margin: 10px 0;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--k-e8eaf0);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--k-10131a);
+  border: 1px solid var(--k-242a38);
+  border-radius: 10px;
+}
+
+.inbox-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.inbox-answer button {
+  width: 100%;
+  min-height: 52px;
+  font-size: 17px;
+}
+
+.inbox-primary {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 16px;
+  font-size: 17px;
+  color: #fff;
+  background: var(--k-1f9d6b);
+}
+
+.inbox-secondary {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  font-size: 15px;
+  color: var(--k-b9c0d0);
+  background: transparent;
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+}
+
+.inbox-link {
+  display: inline-block;
+  min-height: 44px;
+  margin: 6px 0;
+  padding: 11px 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.inbox-steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.inbox-steps li { margin: 3px 0; color: var(--k-8b93a7); }
+
+/* ── Running: one card per run, then the finished history ──────────────────────
+   The card states are told apart by a filled label and by the stripe beside the card, so
+   "waiting for you", "no contact since" and a failure are not read alike on a phone. */
+
+.inbox-running-heading {
+  margin: 18px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--k-b9c0d0);
+}
+
+.inbox-run-card {
+  padding: 12px 0 12px 12px;
+  border-top: 1px solid var(--k-1c2230);
+  border-left: 2px solid var(--k-242a38);
+}
+
+.inbox-run-card[data-phase="waiting"] { border-left-color: var(--k-c9953a); }
+.inbox-run-card[data-phase="silent"] { border-left-color: var(--k-d9a94f); }
+.inbox-run-card[data-phase="failed"] { border-left-color: var(--k-c23b3b); }
+.inbox-run-card[data-phase="completed"] { border-left-color: var(--k-2f7d4f); }
+
+.inbox-run-pinned { border-left-color: var(--k-7fb5e6); }
+
+.inbox-state {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--k-dfe4ef);
+  background: var(--k-2a3242);
+  border-radius: 6px;
+}
+
+.inbox-state-starting { color: var(--k-cfd4e0); background: var(--k-242a38); }
+.inbox-state-working { color: #fff; background: var(--k-1060a8); }
+.inbox-state-waiting { color: var(--k-10131a); background: var(--k-c9953a); }
+.inbox-state-silent { color: var(--k-10131a); background: var(--k-d9a94f); }
+.inbox-state-completed { color: var(--k-10131a); background: var(--k-7fd08a); }
+.inbox-state-failed { color: #fff; background: var(--k-c23b3b); }
+.inbox-state-cancelled { color: var(--k-cfd4e0); background: var(--k-2a3242); }
+
+.inbox-state-when { color: var(--k-8b93a7); }
+
+.inbox-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.inbox-run-actions button { margin-top: 0; }
+
+/* A line the card cannot fit wraps: nothing is clipped to make it fit. */
+.inbox-run-steps { margin-top: 8px; }
+
+.inbox-step {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--k-cfd4e0);
+  overflow-wrap: anywhere;
+}
+
+.inbox-step-when {
+  margin-right: 8px;
+  color: var(--k-8b93a7);
+  white-space: nowrap;
+}
+
+#inbox-signin label {
+  display: block;
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: var(--k-b9c0d0);
+}
+
+#inbox-login input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 12px;
+  font-size: 16px;          /* 16 px, or iOS zooms the page when the field is focused */
+  color: var(--k-e8eaf0);
+  background: var(--k-10131a);
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+}
+
+@media (min-width: 560px) {
+  .inbox-answer { flex-direction: row; }
+  .inbox-answer button { flex: 1 1 0; min-width: 0; }
+}
+
+/* Three sizes of screen, one page. The base rules above are the phone: one column,
+   full-width buttons 52px tall. A tablet or a narrow desktop window gets a wider column and
+   keeps the touch sizes. A desktop browser with a mouse or trackpad gets compact controls:
+   nothing there needs a finger-sized target. */
+/* The page uses the window it has. From the width class "medium" up there is no
+   reading-width cap: the content area is the window less its side padding, and the lists
+   below lay their cards in as many columns as fit. */
+@media (min-width: 600px) {
+  main { max-width: none; }
+}
+
+@media (min-width: 840px) {
+  main {
+    padding-left: 24px;
+    padding-right: 24px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: 14px;
+  }
+
+  /* The tabs and each view are a full row of the page; the Push view's own cards share a row. */
+  main > .inbox-tabs,
+  main > .inbox-view,
+  .inbox-tabs,
+  .inbox-view {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  main > .card {
+    flex: 1 1 340px;
+    min-width: 0;
+  }
+
+  /* Running: the sections stand side by side while there is room, each with its own cards;
+     Finished takes a full row because it is the long one. */
+  #inbox-running-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 4px 20px;
+  }
+
+  .inbox-running-section {
+    flex: 1 1 400px;
+    min-width: 0;
+  }
+
+  .inbox-running-section-wide {
+    flex-basis: 100%;
+  }
+
+  #inbox-needs-list,
+  .inbox-running-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  /* Headings, notes and the list's own buttons span the row; only cards share it. */
+  #inbox-needs-list > :not(.inbox-item) {
+    grid-column: 1 / -1;
+  }
+
+  #inbox-needs-list > .inbox-item,
+  .inbox-running-cards > .inbox-run-card {
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--k-242a38);
+    border-left-width: 2px;
+    border-radius: 10px;
+    background: var(--k-131822);
+  }
+}
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .inbox-tab {
+    min-height: 36px;
+    padding: 7px 14px;
+    font-size: 14px;
+  }
+
+  .inbox-primary {
+    display: inline-block;
+    width: auto;
+    min-width: 120px;
+    min-height: 40px;
+    padding: 9px 18px;
+    font-size: 15px;
+  }
+
+  .inbox-secondary {
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 14px;
+  }
+
+  /* The phone gives each answer the full width; in a desktop row that width has to be given
+     back, or three answers are three card-widths wide and run off the card. */
+  .inbox-answer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .inbox-answer button {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 120px;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 9px 18px;
+    font-size: 15px;
+  }
+
+  /* A mouse or trackpad needs no finger-sized target: 24 by 24 is the rule there (WCAG 2.2),
+     and the link is a line of text with a little room around it. */
+  .inbox-link {
+    min-height: 24px;
+    padding: 2px 0;
+  }
+}
+
+/* The injected shell is a plain box until the chat is showing: with no box of its own the tabs
+   and the views are main's own flex items, so the tab row sticks to the page itself while any
+   of these views scrolls (the shell is only as tall as its tabs in the Push view, and a sticky
+   row inside it would scroll away with it). The chat rules below give it a box again. */
+.inbox-shell {
+  display: contents;
+}
+
+/* The tabs are the way between the views, so they come before everything main holds, including
+   the approval request app.js puts first among the cards. */
+.inbox-tabs {
+  order: -2;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 0 12px;
+  padding: 10px 0;
+  background: var(--k-10131a);
+}
+
+@media (max-width: 559px) {
+  /* A narrow screen: the tabs still have to fit on one row, so the row gives back the room
+     it does not need and the page's own side padding shrinks a little. No device is
+     named: this is the space there is. */
+  main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  /* The header keeps one row: the title and the two buttons fit when the picture gives up
+     its place and the words are a little smaller. The buttons stay finger-sized. */
+  header {
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+
+  header img { display: none; }
+  header h1 { font-size: 15px; }
+
+  .app-actions { gap: 6px; }
+
+  .app-actions .app-action {
+    padding: 8px 9px;
+    font-size: 13px;
+  }
+
+  .inbox-tabs {
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .inbox-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .inbox-tab {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 9px 6px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .inbox-count {
+    margin-left: 4px;
+    padding: 1px 5px;
+    font-size: 11px;
+  }
+}
+
+/* Six tabs and two counts do not fit one row at the full tab size until the window is about
+   720 px wide. Between the phone arrangement above and that width the tabs give up some
+   padding and stay on one row. */
+@media (min-width: 560px) and (max-width: 719px) {
+  .inbox-tabs {
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .inbox-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .inbox-tab {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 10px 8px;
+    white-space: nowrap;
+  }
+
+  .inbox-count {
+    margin-left: 5px;
+    padding: 1px 6px;
+  }
+}
+
+/* ── usage ──────────────────────────────────────────────────────────────────────────────
+   The header strip: one small bar per plan window, on every tab. It takes a row of its own
+   under the title on a narrow screen and sits beside it on a wide one; on a short screen
+   the header is not shown at all in Chat, and the strip goes with it. */
+.app-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  flex: 1 1 100%;
+  order: 3;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--k-b9c0d0);
+  cursor: pointer;
+}
+
+.app-usage[hidden] { display: none; }
+/* Each window carries its own state: the strip is not dulled as a whole by one old reading. */
+.app-usage-item-stale .app-usage-number,
+.app-usage-item-unknown .app-usage-number { color: var(--k-d9a94f); }
+.app-usage-vendor { font-weight: 700; color: var(--k-e8eaf0); }
+.app-usage-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.app-usage-label { color: var(--k-8b93a7); }
+
+.inbox-usage-bar {
+  display: inline-block;
+  width: 44px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--k-232b3a);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.inbox-usage-fill { display: block; height: 100%; background: var(--k-4fa36a); }
+.inbox-usage-warm .inbox-usage-fill { background: var(--k-d9a94f); }
+.inbox-usage-high .inbox-usage-fill { background: var(--k-e0564d); }
+.inbox-usage-text-warm { color: var(--k-d9a94f); }
+.inbox-usage-text-high { color: var(--k-ff8a80); font-weight: 700; }
+
+@media (min-width: 1200px) {
+  /* The strip takes the room left beside the actions and wraps inside it. With a content-sized
+     basis it would push the actions onto a second row whenever another provider appears, so
+     the header grew only on the tabs that were measured after sign-out was drawn. */
+  .app-usage { flex: 1 1 0; order: 0; justify-content: flex-end; margin: 0 12px; }
+}
+
+.inbox-usage-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+
+.inbox-usage-card {
+  padding: 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: 10px;
+  background: var(--k-10131a);
+}
+
+.inbox-usage-vendor { margin: 0 0 8px; font-size: 16px; }
+.inbox-usage-plan { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--k-8b93a7); }
+
+.inbox-usage-row {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr) 3.2rem;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+
+.inbox-usage-row .inbox-usage-bar { width: 100%; height: 10px; border-radius: 5px; }
+.inbox-usage-number { text-align: right; font-variant-numeric: tabular-nums; }
+.inbox-usage-resets { grid-column: 2 / -1; font-size: 12px; color: var(--k-8b93a7); }
+.inbox-usage-reading { grid-column: 2 / -1; font-size: 12px; color: var(--k-8b93a7); }
+.inbox-usage-row-stale .inbox-usage-reading,
+.inbox-usage-row-unknown .inbox-usage-reading { color: var(--k-d9a94f); }
+
+.inbox-usage-heading { margin: 8px 0 4px; font-size: 16px; }
+.inbox-usage-method { margin: 0 0 10px; font-size: 13px; }
+
+.inbox-usage-table {
+  width: 100%;
+  margin: 0 0 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-usage-table caption { text-align: left; padding: 4px 0; color: var(--k-8b93a7); }
+.inbox-usage-table th, .inbox-usage-table td { padding: 5px 8px 5px 0; text-align: right; border-top: 1px solid var(--k-1c2230); }
+.inbox-usage-table th:first-child { text-align: left; }
+.inbox-usage-cost { font-weight: 700; }
+
+.inbox-usage-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 190px;
+  margin: 4px 0 6px;
+}
+
+.inbox-usage-day {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  font-size: 11px;
+  color: var(--k-8b93a7);
+}
+
+.inbox-usage-stack {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 56px;
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+  background: var(--k-151a24);
+}
+
+/* One colour per provider the console knows; a provider it does not know still gets a
+   visible part and key, under the neutral colour, so a new subscription is never invisible. */
+.inbox-usage-part { display: block; width: 100%; }
+.inbox-usage-part, .inbox-usage-key { background: var(--kind-other); }
+.inbox-usage-provider-claude { background: var(--k-d97757); }
+.inbox-usage-provider-codex { background: var(--k-7fb5e6); }
+.inbox-usage-provider-antigravity { background: var(--k-a78bfa); }
+.inbox-usage-provider-local { background: var(--k-4fa36a); }
+.inbox-usage-day-sum { margin-top: 3px; color: var(--k-cfd5e2); white-space: nowrap; }
+.inbox-usage-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.inbox-usage-legend { font-size: 12px; }
+
+/* ── Settings ───────────────────────────────────────────────────────────────────────────
+   One line for the name and one row per signed-in device, laid out like the terminal list:
+   the words take the room and the row's one button keeps a tap size on a phone. */
+.inbox-settings-label {
+  display: block;
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: #b9c0d0;
+}
+
+#inbox-settings-name {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px;          /* 16 px, or iOS zooms the page when the field is focused */
+  color: #e8eaf0;
+  background: #10131a;
+  border: 1px solid #2f384a;
+  border-radius: 8px;
+}
+
+.inbox-settings-device {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  margin-bottom: 8px;
+  border: 1px solid #242a38;
+  border-radius: 10px;
+  background: #10131a;
+  min-width: 0;
+}
+
+.inbox-settings-device-what {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+
+.inbox-settings-device-what .inbox-meta { font-size: 12px; }
+.inbox-settings-this { color: #7fd08a; font-size: 12px; }
+.inbox-settings-device button { min-height: 48px; min-width: 64px; }
+
+@media (max-width: 599px) {
+  .inbox-usage-table { font-size: 12px; }
+  .inbox-usage-table th:nth-child(5), .inbox-usage-table td:nth-child(5),
+  .inbox-usage-table th:nth-child(6), .inbox-usage-table td:nth-child(6) { display: none; }
+  .inbox-usage-day-sum { font-size: 9px; }
+}
+
+/* A short screen: the strip gives its row back (it is one tap away in the Usage tab). */
+@media (max-height: 560px) {
+  .app-usage { display: none; }
+}
+
+/* A phone in Chat: the conversation keeps every row it can, as the header's own link line
+   already does there. The strip is on every other tab, and the Usage tab is one tap away. */
+@media (max-width: 599px) {
+  body.chat-active .app-usage { display: none; }
+}
+
+.app-usage-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+
+/* ── one frame on every tab ─────────────────────────────────────────────────────────────
+   Every tab has Chat's frame, because a taller header and a padded tab bar on one tab and not
+   on another move the tabs under the pointer whenever the view changes. Chat keeps a compact
+   header and tab bar so the conversation has the room, and every tab matches it: the same
+   header, the same gap above the tabs, the same gap below them. The tabs still stay in view
+   while a long tab scrolls; the shadow supplies the backing, so no padding is needed. */
+/* The header and the tabs are the same on every tab. A browser that draws its scrollbar
+   beside the page takes that width from a tab that scrolls and not from Chat or an open
+   terminal, which do not, so the usage strip would wrap onto a second row on some tabs only.
+   The scrollbar's width is kept aside on every tab; a browser whose scrollbar floats over the
+   page (a phone, a tablet) keeps nothing aside. */
+html { scrollbar-gutter: stable; }
+
+body > header {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+body > main {
+  padding-top: 10px;
+}
+
+.inbox-tabs {
+  margin: 0 0 10px;
+  padding: 0;
+  box-shadow: 0 -10px 0 0 var(--k-10131a), 0 6px 0 0 var(--k-10131a);
+}
+
+/* ── Terminals ──────────────────────────────────────────────────────────────────────────
+   The list is ordinary rows; an open terminal takes the height the window has left, on any
+   screen, because a terminal is only useful as large as it can be. No size names a device. */
+.inbox-term-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin: 12px 0;
+}
+
+.inbox-term-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--k-8b93a7);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.inbox-term-name { flex: 1 1 160px; }
+
+.inbox-term-field select,
+.inbox-term-field input {
+  min-height: 48px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--k-2c3446);
+  background: var(--k-10131a);
+  color: var(--k-e8eaf0);
+  font: inherit;
+  font-size: 16px;
+}
+
+.inbox-term-new .inbox-primary { min-height: 48px; }
+
+.inbox-term-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.inbox-term-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  border: 1px solid var(--k-242a38);
+  border-radius: 10px;
+  background: var(--k-10131a);
+  min-width: 0;
+}
+
+.inbox-term-what {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+
+.inbox-term-what .muted { font-size: 12px; }
+
+/* The kind of terminal: a band down the row's leading edge and a labelled chip
+   in the same colour. The colours are theme.css's --kind-* and are none of the state colours
+   (red blocking and failed, amber optional, green done, blue working), so a kind is never
+   read as a state. A kind this page does not know has a dashed band and its own word. */
+.inbox-term-row { border-left: 5px solid var(--kind-colour, var(--kind-other)); }
+.inbox-term-kind-shell { --kind-colour: var(--kind-shell); }
+.inbox-term-kind-claude { --kind-colour: var(--kind-claude); }
+.inbox-term-kind-codex { --kind-colour: var(--kind-codex); }
+.inbox-term-kind-other { --kind-colour: var(--kind-other); border-left-style: dashed; }
+
+.inbox-term-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.inbox-term-chip {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border: 1px solid var(--kind-colour, var(--kind-other));
+  border-radius: 999px;
+  color: var(--kind-colour, var(--kind-other));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.inbox-term-kind-other .inbox-term-chip { border-style: dashed; }
+
+.inbox-term-arrange { margin: 0 0 10px; min-height: 44px; }
+.inbox-term-arrange[hidden] { display: none; }
+.inbox-term-move { font-size: 20px; line-height: 1; }
+
+.inbox-term-actions { display: flex; gap: 8px; }
+
+.inbox-term-actions button { min-height: 48px; min-width: 64px; }
+
+.inbox-term-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.inbox-term-bar strong {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inbox-term-bar button { min-height: 48px; }
+
+.inbox-term-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.inbox-term-key {
+  flex: 1 0 auto;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--k-2c3446);
+  background: var(--k-1b2130);
+  color: var(--k-e8eaf0);
+  font: inherit;
+  font-size: 14px;
+}
+
+.inbox-term-frame {
+  display: block;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 140px;
+  box-sizing: border-box;
+  border: 1px solid var(--k-242a38);
+  border-radius: 8px;
+  background: #000;
+}
+
+/* Two terminals side by side. The frames sit in boxes that share
+   the row. One terminal takes the whole row; a second one appears only on a wide window,
+   and then each box has its own border and its own name. */
+.inbox-term-panes {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.inbox-term-pane {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.inbox-term-pane-bar,
+.inbox-term-pane-side,
+.inbox-term-side-pick { display: none; }
+
+@media (min-width: 1200px) {
+  .inbox-term-side-pick:not([hidden]) {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40%;
+    min-height: 48px;
+    padding: 6px 10px;
+    border: 1px solid var(--k-242a38);
+    border-radius: 8px;
+    background: var(--k-10131a);
+    color: var(--k-e8eaf0);
+    font: inherit;
+  }
+
+  .inbox-term-pane-side:not([hidden]) { display: flex; }
+
+  .inbox-term-split .inbox-term-pane {
+    padding: 6px;
+    border: 1px solid var(--k-2f3a52);
+    border-radius: 10px;
+    background: var(--k-0b0e14);
+  }
+
+  .inbox-term-split .inbox-term-pane-bar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    margin: 0 2px 6px;
+  }
+
+  .inbox-term-split .inbox-term-pane-bar strong {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .inbox-term-split .inbox-term-pane-bar button { min-height: 48px; padding: 4px 12px; }
+}
+
+/* An open terminal has the page, the way the conversation has it in Chat: the header and the
+   tabs stay, nothing scrolls, and the terminal is exactly the height that is left. The card's
+   heading and the status sentence give their rows to it. */
+body.term-open {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+body.term-open > header { flex: 0 0 auto; }
+
+body.term-open > main {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+body.term-open #inbox-shell,
+body.term-open #inbox-view-terminals,
+body.term-open #inbox-view-terminals > .card,
+body.term-open .inbox-term-open {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body.term-open .inbox-tabs {
+  flex: 0 0 auto;
+  position: static;
+}
+
+body.term-open #inbox-view-terminals > .card {
+  margin-bottom: 0;
+  padding: 8px 10px;
+}
+
+body.term-open #inbox-view-terminals > .card > h2,
+body.term-open #inbox-term-state { display: none; }
+
+body.term-open .inbox-term-bar,
+body.term-open .inbox-term-keys { flex: 0 0 auto; }
+
+body.term-open .inbox-term-bar { margin: 0 0 6px; flex-wrap: nowrap; }
+
+/* A narrow screen: the keys are as small as a finger allows. */
+@media (max-width: 599px) {
+  .inbox-term-key {
+    min-width: 48px;
+    padding: 6px 4px;
+    font-size: 13px;
+  }
+
+  .inbox-term-bar button { padding-left: 10px; padding-right: 10px; }
+}
+
+@media (max-height: 560px) {
+  body.term-open > header { display: none; }
+
+  .inbox-term-frame { min-height: 100px; }
+}
+
+/* Between a phone and a desk window the tabs keep one row by taking only the width their
+   words need. When the row is still wider than the window it scrolls sideways instead of
+   wrapping, as it does on a phone. */
+@media (min-width: 560px) and (max-width: 899px) {
+  .inbox-tabs {
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .inbox-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .inbox-tab {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-left: 5px;
+    padding-right: 5px;
+    white-space: nowrap;
+  }
+}
+
+/* On a phone the tabs take a little less padding, so the count beside "Needs you" stays
+   whole. */
+@media (max-width: 559px) {
+  .inbox-tab {
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: 13px;
+  }
+}
+
+/* ── a phone ────────────────────────────────────────────────────────────────────────────
+   Every part of a phone's screen is used. Under 600 px wide the header is one
+   block on every tab: the title with the link line under it on the left, the usage as two
+   short rows of numbers in the middle (one per subscription: 5 hours, week, and the model
+   limit where there is one; the bars and the words are in the Usage tab), Refresh and Sign out
+   on the right. An open terminal then takes the tab row's place with its own bar, loses the
+   card's padding and border, and has everything below. A wider window is untouched. */
+.app-usage-short { display: none; font-weight: 700; color: var(--k-e8eaf0); }
+
+.inbox-term-keys[hidden] { display: none; }
+
+.inbox-term-tool { color: var(--accent-soft-text); }
+
+body.term-open { height: var(--term-height, 100dvh); }
+
+/* Only the Terminals tab shows the open terminal, whatever the page remembers. */
+body.term-open #inbox-view-terminals[hidden] { display: none; }
+
+/* Part of the screen is covered (a keyboard, or an iPad's keyboard bar): the page is fixed to
+   the part that is visible and follows it, so dragging the screen moves nothing. */
+body.term-pinned {
+  position: fixed;
+  top: var(--term-top, 0px);
+  left: 0;
+  right: 0;
+  overscroll-behavior: none;
+}
+
+body.term-typing > header { display: none; }
+
+@media (max-width: 599px) {
+  body > header {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    column-gap: 8px;
+    row-gap: 0;
+    align-items: center;
+    padding: 4px 10px;
+  }
+
+  body > header h1 { grid-column: 1; grid-row: 1; font-size: 14px; white-space: nowrap; }
+
+  body > header .app-link,
+  body.chat-active > header .app-link {
+    display: block;
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body > header .app-usage,
+  body.chat-active > header .app-usage,
+  body.term-open > header .app-usage {
+    display: grid;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    justify-content: end;
+    gap: 1px 0;
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  body > header .app-usage[hidden] { display: none; }
+
+  body > header .app-usage-group { flex-wrap: nowrap; gap: 0 5px; justify-content: flex-end; }
+
+  body > header .app-usage .inbox-usage-bar,
+  body > header .app-usage-label,
+  body > header .app-usage-vendor { display: none; }
+
+  body > header .app-usage-short { display: inline; }
+
+  body > header .app-actions { grid-column: 3; grid-row: 1 / span 2; }
+
+  /* An open terminal: the tabs are hidden, and the terminal's own bar takes their row. */
+  body.term-open .inbox-tabs { display: none; }
+
+  body.term-open > main { padding: 4px 0 0; }
+
+  body.term-open #inbox-view-terminals > .card {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  body.term-open .inbox-term-bar { margin: 0 6px 4px; gap: 6px; }
+
+  body.term-open .inbox-term-bar strong { font-size: 13px; flex: 1 1 40px; }
+
+  .inbox-term-bar button { min-height: 44px; padding: 6px 9px; font-size: 13px; }
+
+  body.term-open .inbox-term-keys { margin: 0 6px 4px; gap: 4px; }
+
+  .inbox-term-key { min-width: 44px; min-height: 44px; }
+
+  body.term-open .inbox-term-frame { border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; }
+}
+
+/* The narrowest screens: the link line gives way before the numbers do. */
+@media (max-width: 379px) {
+  body > header .app-usage { font-size: 10px; }
+  body > header .app-actions .app-action { padding: 8px 6px; font-size: 12px; }
+}
+
+/* ── a wide and short window: the tabs stand at the side ─────────────────────
+   A foldable that is partly closed wants a laptop view. That shape is wide and very short (measured
+   samples: 700 by 380, 800 by 360, 1024 by 400), and so is a phone on its side. Height is
+   what it lacks and width is what it has to spare, so the row of tabs, which cost a fifth of
+   the height, becomes a column at the left edge, the way a desktop application keeps its
+   navigation. Every view gets the full height beside it, and the column is in the same place
+   on every tab. Decided by the room the window reports, at the moment it reports it: the
+   page changes over when a fold, a turn or a resize makes the window this shape, and back
+   when it stops being it. */
+@media (min-width: 640px) and (max-height: 480px) {
+  body:has(#inbox-shell:not([hidden])) {
+    padding-left: calc(132px + env(safe-area-inset-left));
+  }
+
+  #inbox-shell > .inbox-tabs {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 6;
+    order: 0;
+    width: calc(132px + env(safe-area-inset-left));
+    margin: 0;
+    padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))
+      calc(8px + env(safe-area-inset-left));
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 4px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--k-161b25);
+    border-right: 1px solid var(--k-242a38);
+    box-shadow: none;
+  }
+
+  #inbox-shell > .inbox-tabs .inbox-tab {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 14px;
+    text-align: left;
+    white-space: nowrap;
+    border-radius: 10px;
+  }
+
+  /* The header of the other tabs is one row here: its sentence sits beside the name. */
+  body > header {
+    flex-wrap: nowrap;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  body > header .app-link {
+    order: 0;
+    flex: 1 1 auto;
+  }
+}
+
+/* ── a phone that is partly closed: the page lives in the upper half ─────────
+   `fold-laptop` is put on the page by inbox.js while the browser reports a fold with one
+   half above the other and no keyboard is up; `--fold-top` is the height of the upper half
+   and `--fold-low` where the lower one starts. The upper half stands like a laptop's screen
+   and holds the view, scrolling inside itself; the tabs are large keys at the top of the
+   lower half; nothing lies across the bend. */
+html.fold-laptop {
+  height: 100%;
+  overflow: hidden;
+}
+
+html.fold-laptop body {
+  height: var(--fold-top);
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.fold-laptop body.chat-active,
+html.fold-laptop body.term-open {
+  height: var(--fold-top);
+  overflow: hidden;
+}
+
+html.fold-laptop body.chat-active > header,
+html.fold-laptop body.chat-active #chat-state,
+html.fold-laptop body.term-open > header {
+  display: none;
+}
+
+html.fold-laptop #inbox-shell > .inbox-tabs {
+  position: fixed;
+  top: calc(var(--fold-low) + 16px);
+  right: 0;
+  bottom: auto;
+  left: 0;
+  z-index: 6;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(118px, 1fr);
+  gap: 10px;
+  width: auto;
+  height: 56px;
+  margin: 0;
+  padding: 0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+html.fold-laptop #inbox-shell > .inbox-tabs .inbox-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  font-size: 16px;
+  white-space: nowrap;
+  border-radius: 12px;
+}
+
+/* The wide-and-short rules above move the page aside for a column of tabs; here the tabs are
+   in the lower half, so the page keeps its full width. */
+html.fold-laptop body:has(#inbox-shell:not([hidden])) {
+  padding-left: 0;
+}
+
+.screen-facts {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--k-b9c0d0);
+}
+
+/* ── Settings ──────────────────────────────────────────────────── */
+.settings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 4px;
+}
+
+.settings-head h2 { margin: 0; }
+
+/* How far a change on this card reaches: the one thing a settings page must not hide. */
+.settings-reach {
+  padding: 1px 8px;
+  border: 1px solid var(--k-2f384a);
+  border-radius: 999px;
+  color: var(--k-b9c0d0);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.settings-body { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.settings-choice, .settings-switch { display: flex; flex-direction: column; gap: 6px; }
+.settings-switch { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.settings-label { font-size: 14px; color: var(--k-b9c0d0); margin: 0; }
+.settings-options { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.settings-option {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--k-b9c0d0);
+  background: transparent;
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+}
+
+.settings-option[aria-checked="true"] {
+  color: #fff;
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+}
+
+/* Each colour choice shows the colour it would set, whatever the colour in force. */
+.settings-option-accent-blue { border-left: 6px solid #1060a8; }
+.settings-option-accent-teal { border-left: 6px solid #0e8f8a; }
+.settings-option-accent-violet { border-left: 6px solid #5a2fb5; }
+.settings-option-accent-graphite { border-left: 6px solid #5a6170; }
+
+.settings-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.settings-requirements { counter-reset: requirement; }
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--k-1c2230);
+  min-width: 0;
+}
+
+.settings-row:last-child { border-bottom: 0; }
+.settings-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; font-size: 14px; }
+.settings-row-text .muted { font-size: 12px; }
+.settings-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.settings-value { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.settings-value-on { color: var(--k-7fd08a); }
+.settings-value-off { color: var(--k-8b93a7); }
+.settings-clear { margin-top: 0; }
+
+.settings-requirement { flex-direction: column; align-items: stretch; }
+.settings-requirement-off .settings-text { opacity: 0.6; }
+
+.settings-text {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--k-e8eaf0);
+  background: var(--k-10131a);
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-actions .inbox-secondary, .settings-add .inbox-secondary { margin-top: 0; }
+.settings-add { display: flex; flex-direction: column; gap: 8px; }
+.settings-fold summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--k-b9c0d0); font-size: 14px; }
+
+.settings-pre {
+  margin: 4px 0 10px;
+  padding: 8px 10px;
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--k-d5dae6);
+  background: var(--k-0b0d12);
+  border: 1px solid var(--k-242a38);
+  border-radius: 8px;
+}
+
+.settings-note:empty { display: none; }
+
+/* ── Layout review ── */
+/* While marking, every element answers a tap (Safari on a phone only sends taps to things it
+   thinks can be pressed), and a long press selects nothing. */
+body.review-marking * { cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+body.review-marking .review-bar *, body.review-marking .review-sheet * { -webkit-user-select: auto; user-select: auto; }
+.review-picked { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+.review-bar, .review-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  background: var(--k-161b25);
+  border-top: 1px solid var(--k-2f384a);
+  color: var(--k-b9c0d0);
+}
+.review-bar {
+  bottom: 0;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.review-sheet {
+  top: 0;
+  padding-top: max(10px, env(safe-area-inset-top));
+  border-top: 0;
+  border-bottom: 1px solid var(--k-2f384a);
+  max-height: 60vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.review-said, .review-what { margin: 0; font-size: 14px; overflow-wrap: anywhere; min-width: 0; }
+.review-said { flex: 1 1 220px; }
+/* The sheet stands at the top unless the thing picked is up there; then it stands on the bar. */
+.review-sheet-low { top: auto; padding-top: 10px; border-bottom: 0; border-top: 1px solid var(--k-2f384a); }
+.review-what { font-weight: 600; }
+.review-actions, .review-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.review-bar .inbox-secondary, .review-sheet .inbox-secondary { margin-top: 0; }
+.review-note { width: 100%; box-sizing: border-box; }
+/* Room for the bar, so the last thing on a page can still be reached and tapped. */
+body.review-on main { padding-bottom: 120px; }

@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "config": {
+    "schema_version": 1,
+    "sources": [
+      {
+        "id": "latency",
+        "query_type": "metric-threshold",
+        "resource_id": "00000000-0000-4000-8000-000000000001",
+        "metric_name": "storage.write_latency_ms"
+      },
+      {
+        "id": "caller",
+        "query_type": "log-records",
+        "resource_id": "00000000-0000-4000-8000-000000000002",
+        "initial": false
+      }
+    ],
+    "mode": "recording"
+  },
+  "observations": [
+    {
+      "schema_version": 1,
+      "source": "latency",
+      "query_type": "metric-threshold",
+      "resource_id": "00000000-0000-4000-8000-000000000001",
+      "window": {
+        "start": "2026-01-01T11:00:00Z",
+        "end": "2026-01-01T12:00:00Z"
+      },
+      "observed_at": "2026-01-01T12:00:00Z",
+      "rows": [
+        {
+          "timestamp": "2026-01-01T11:53:00Z",
+          "labels": {
+            "device": {
+              "pool": "primary",
+              "tiers": [
+                "data",
+                "cache"
+              ]
+            }
+          },
+          "value": 6.1
+        },
+        {
+          "timestamp": "2026-01-01T11:55:00Z",
+          "labels": {
+            "device": {
+              "pool": "primary",
+              "tiers": [
+                "data",
+                "cache"
+              ]
+            }
+          },
+          "value": 84.2
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "source": "caller",
+      "query_type": "log-records",
+      "resource_id": "00000000-0000-4000-8000-000000000002",
+      "window": {
+        "start": "2026-01-01T11:00:00Z",
+        "end": "2026-01-01T12:00:00Z"
+      },
+      "observed_at": "2026-01-01T12:00:00Z",
+      "rows": [
+        {
+          "timestamp": "2026-01-01T11:57:00Z",
+          "labels": {
+            "service": "catalogue"
+          },
+          "body": "Slow write to primary",
+          "severity": "WARN"
+        }
+      ]
+    }
+  ],
+  "context": {
+    "dependencies": [
+      {
+        "caller": "00000000-0000-4000-8000-000000000002",
+        "uses": "00000000-0000-4000-8000-000000000001",
+        "kind": "declared"
+      },
+      {
+        "caller": "00000000-0000-4000-8000-000000000003",
+        "uses": "00000000-0000-4000-8000-000000000001",
+        "kind": "declared"
+      },
+      {
+        "caller": "00000000-0000-4000-8000-000000000004",
+        "uses": "00000000-0000-4000-8000-000000000001",
+        "kind": "declared"
+      }
+    ],
+    "slow_callers": [
+      "00000000-0000-4000-8000-000000000002",
+      "00000000-0000-4000-8000-000000000003",
+      "00000000-0000-4000-8000-000000000004"
+    ],
+    "backup_started": "2026-01-01T11:51:00Z",
+    "prior_backups": [
+      {
+        "started": "2025-12-30T11:51:00Z",
+        "write_latency_ms": 6
+      },
+      {
+        "started": "2025-12-31T11:51:00Z",
+        "write_latency_ms": 6.2
+      }
+    ],
+    "missing": [
+      "per_disk_queue"
+    ]
+  },
+  "variants": {
+    "normal": {
+      "latency_ms": 6.2,
+      "caller_body": "Normal write",
+      "slow_callers": []
+    },
+    "partial": {
+      "truncated": true
+    },
+    "malformed": {
+      "labels": [
+        "unexpected"
+      ]
+    }
+  }
+}

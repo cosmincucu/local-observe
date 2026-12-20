@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1060a8" />
+  <title>local-observe Console</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <!-- Colours: every one is a property in theme.css; theme.js puts the operator's choice of
+       light, dark or "follow the device" in force before the page is drawn. -->
+  <link rel="stylesheet" href="/theme.css" />
+  <script src="/theme.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    /* Dragging the page down past its top reloads it in a browser that has pull-to-refresh, and
+       a reload loses the place in every list. The page still scrolls, zooms and
+       goes back and forward; reading again is what the Refresh buttons are for. */
+    html, body { overscroll-behavior-y: none; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, sans-serif;
+      background: var(--k-10131a); color: var(--k-e8eaf0); min-height: 100vh;
+    }
+    header {
+      padding: 18px 20px; background: var(--k-161b25);
+      border-bottom: 1px solid var(--k-242a38); display: flex; align-items: center; gap: 12px;
+    }
+    header img { width: 34px; height: 34px; border-radius: 8px; }
+    header h1 { font-size: 17px; margin: 0; }
+    header .status { margin-left: auto; font-size: 12px; color: var(--k-8b93a7); }
+    main { padding: 20px; max-width: 640px; margin: 0 auto; }
+    .card {
+      background: var(--k-161b25); border: 1px solid var(--k-242a38); border-radius: 12px;
+      padding: 16px; margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 15px; }
+    .card pre { white-space: pre-wrap; font-size: 13px; color: var(--k-b9c0d0); margin: 0 0 12px; }
+    button {
+      border: 0; border-radius: 8px; padding: 10px 14px; font-size: 14px;
+      cursor: pointer; font-weight: 600;
+    }
+    /* A finger needs 44 px of height (WCAG 2.2, Target Size); the page's own cards are read and
+       pressed on a phone, so every button here is that tall before any width rule. */
+    button { min-height: 44px; }
+    .approve { background: var(--k-1f9d6b); color: #fff; }
+    .deny { background: var(--k-c23b3b); color: #fff; }
+    button:disabled { opacity: 0.45; }
+    /* The approval card is read and decided on a phone. Sizes are the ones
+       tests/console/browser/phone-preview.mjs measures: text 16px so nothing needs zooming, fields 16px
+       so iOS does not zoom on focus, buttons full width and 52px tall, Approve and Deny 16px apart. */
+    main { display: flex; flex-direction: column; }
+    #approval-card.approval-first { order: -1; }
+    #approval-card p { font-size: 16px; line-height: 1.4; margin: 8px 0; }
+    #approval-plan {
+      white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 16px; line-height: 1.5;
+      color: var(--k-e8eaf0); background: var(--k-10131a); border: 1px solid var(--k-242a38); border-radius: 10px;
+      padding: 12px; margin: 12px 0;
+    }
+    #approval-plan:empty, #approval-plan[hidden], #approval-rows[hidden] { display: none; }
+    #approval-rows { margin: 12px 0; border: 1px solid var(--k-242a38); border-radius: 10px; background: var(--k-10131a); }
+    .plan-row { padding: 10px 12px; border-bottom: 1px solid var(--k-1c2230); }
+    .plan-row:last-child { border-bottom: 0; }
+    .plan-label { font-size: 13px; line-height: 1.3; color: var(--k-8b93a7); margin-bottom: 2px; }
+    .plan-value { font-size: 16px; line-height: 1.45; color: var(--k-e8eaf0); overflow-wrap: anywhere; }
+    .plan-claim { border-left: 3px solid var(--k-c9953a); }
+    .plan-claim .plan-label { color: var(--k-d9a94f); }
+    .plan-exact .plan-value { font-family: ui-monospace, monospace; font-size: 15px; }
+    .plan-note, .plan-note .plan-value { font-size: 13px; line-height: 1.4; color: var(--k-8b93a7); }
+    #approval-login label { display: block; font-size: 15px; color: var(--k-b9c0d0); margin: 12px 0 0; }
+    #approval-login input {
+      display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 12px;
+      font-size: 16px; color: var(--k-e8eaf0); background: var(--k-10131a);
+      border: 1px solid var(--k-2f384a); border-radius: 8px;
+    }
+    #approval-login button { display: block; width: 100%; min-height: 52px; font-size: 17px; margin: 16px 0 0; }
+    #approval-controls[hidden], #approval-login[hidden] { display: none; }
+    /* Deny and Approve stay at the bottom of the screen while the request scrolls above them, so the
+       decision never needs a hunt: two buttons of equal size, 16px apart, Deny on the left. */
+    #approval-actions {
+      position: sticky; bottom: 0; z-index: 2; display: flex; gap: 16px;
+      margin: 16px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      background: var(--k-161b25); border-top: 1px solid var(--k-242a38);
+    }
+    #approval-actions button { flex: 1 1 0; min-width: 0; min-height: 56px; font-size: 18px; margin: 0; }
+    #approval-controls #approval-logout {
+      display: block; width: 100%; min-height: 44px; font-size: 15px; margin: 12px 0 0;
+      background: transparent; border: 1px solid var(--k-2f384a); color: var(--k-b9c0d0);
+    }
+    #approval-result { font-weight: 600; }
+    .neutral { background: var(--k-2a3242); color: var(--k-dfe4ef); margin-right: 8px; }
+    #push-state { font-family: ui-monospace, monospace; font-size: 12px; color: var(--k-7fd08a); }
+    .muted { color: var(--k-8b93a7); font-size: 13px; }
+    /* The continuation link is a button-sized target on a phone and wraps rather than widening
+       the page. It is a navigation target, never a submit control. */
+    #continuation-card { overflow-wrap: anywhere; padding: 8px; max-width: 100%; box-sizing: border-box; }
+    #continuation-card h2 { margin: 0; font-size: 16px; }
+    #continuation-card button { min-height: 44px; }
+    .continuation-open {
+      display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+      border-radius: 8px; background: var(--k-2a3242); color: var(--k-dfe4ef);
+      font-size: 15px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere;
+    }
+    .continuation-open[hidden] { display: none; }
+  </style>
+  <!-- LO_CONSOLE_PRESENTATION -->
+  <!-- LO_CONSOLE_INBOX_HEAD -->
+</head>
+<body>
+  <header>
+    <img src="/icons/icon-192.png" alt="" />
+    <h1>Console</h1>
+    <span class="status" id="console-status"></span>
+  </header>
+  <main>
+    <!-- A signed-in second device that followed an investigation link. It shows the stable identifier,
+         the device it was started on when the link carries one, and one route to the evidence page.
+         Nothing here submits a grade, sends a message or opens a review on its own. -->
+    <section id="continuation-card" aria-labelledby="continuation-title" hidden>
+      <h2 id="continuation-title">Continue investigation</h2>
+      <p class="muted" id="continuation-detail"></p>
+      <button id="continuation-ask" type="button">Draft a follow-up in Chat</button>
+      <a id="continuation-open" class="continuation-open" hidden>Open evidence review</a>
+    </section>
+    <!-- LO_CONSOLE_INBOX_TABS -->
+    <div class="card">
+      <h2>Notifications</h2>
+      <p class="muted">Approve a Web Push subscription so remediation approvals reach this device.</p>
+      <button id="subscribe" class="approve">Enable push</button>
+      <div id="push-state" style="margin-top:10px"></div>
+    </div>
+    <div class="card" id="approval-card">
+      <h2>Approval requests</h2>
+      <div id="approvals"><p class="muted">No pending approvals.</p></div>
+      <form id="approval-login" hidden>
+        <p>Sign in with your existing operator account to review this change.</p>
+        <label>Username <input id="approval-username" autocomplete="username" required></label>
+        <label>Password <input id="approval-password" type="password" autocomplete="current-password" required></label>
+        <button class="neutral" type="submit">Review request</button>
+        <p class="muted">This device stays signed in for the review so you are not asked again for the
+          same change; the service checks your login on every press. Sign out ends it, and changing your
+          password ends it at the next press.</p>
+      </form>
+      <div id="approval-rows" hidden></div>
+      <pre id="approval-plan"></pre>
+      <p id="approval-result" role="status"></p>
+      <div id="approval-controls" hidden>
+        <div id="approval-actions">
+          <button id="service-deny" class="deny">Deny</button>
+          <button id="service-approve" class="approve">Approve</button>
+        </div>
+        <button id="approval-logout" class="neutral">Sign out</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>About</h2>
+      <p class="muted">local-observe Console. Push is VAPID-authenticated and end-to-end
+        encrypted (RFC 8291); a notification is decrypted only on this device.</p>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,5 +1,8 @@
 # Offline detector evaluation
 
+For the offline seven-way synthetic replay, corrected examples, missed incidents and cost receipts,
+see [comparison and recovery](../../docs/units/evaluation-comparison.md).
+
 This package measures canonical detector events against independently labelled incidents.
 The default uses generated telemetry and makes no network calls. Explicit observer comparison
 calls the configured model over that same telemetry, using the production investigator and a

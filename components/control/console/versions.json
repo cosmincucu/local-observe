@@ -1,0 +1,20 @@
+{
+  "component": "console",
+  "status": "experimental",
+  "verified_on": null,
+  "schema_version": 1,
+  "platform": "linux/amd64; built and started locally as a non-root, read-only container. No installation acceptance is recorded.",
+  "python_base": "library/python@sha256:9c47360a2a0355e2da18516d0b1c2126ec22c195d2185e97347c9d98398c5bef",
+  "runtime_dependencies": "requirements.lock",
+  "cryptography": "50.0.1",
+  "state_schemas": {
+    "inbox.sqlite3": 3,
+    "chat.sqlite3": 4,
+    "checkpoint_manifest": 1
+  },
+  "service_worker_cache": "lo-console-v1",
+  "agent_api": "relay.py forwards five operations to a compatible agent harness; see CONTRACT.md. The fixture harness is for tests only.",
+  "coding_agents": "The launcher and the terminal broker start Claude Code or Codex when the installation provides them. Neither is bundled or pinned here.",
+  "terminal_dependencies": "tmux and ttyd on the destination host, installed and pinned by the installation.",
+  "distribution": "Build first-party images from reviewed source and verify them before recording deployment identities."
+}

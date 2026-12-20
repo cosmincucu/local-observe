@@ -267,11 +267,14 @@ class AiClient:
         try:
             status, body = self.transport.request('POST', COMPLETIONS_PATH, payload=payload)
         except TransportError as exc:
+            cause = exc.__cause__
+            timed_out = isinstance(cause, TimeoutError) or isinstance(getattr(cause, 'reason', None), TimeoutError)
+            code = 'endpoint_timeout' if timed_out else 'endpoint_unavailable'
             self._emit(data_class=decision['data_class'], model=model, slot=slot, status='refused',
-                       code='endpoint_unavailable', plan=plan, counts=counts, began=began,
+                       code=code, plan=plan, counts=counts, began=began,
                        instruction=instruction)
             raise AiError('the model endpoint did not answer; nothing was retried',
-                          code='endpoint_unavailable') from exc
+                          code=code) from exc
         if status not in (200, 201):
             self._emit(data_class=decision['data_class'], model=model, slot=slot, status='refused',
                        code='endpoint_status', plan=plan, counts=counts, began=began,
@@ -290,7 +293,8 @@ class AiClient:
         except AiError as exc:
             # Retain validated counters from truncated output, never provider text or reasoning.
             self._emit(data_class=decision['data_class'], model=model, slot=slot, status='refused',
-                       code=exc.code, plan=plan, counts=counts, began=began, instruction=instruction,
+                       code='provider_refusal' if isinstance(exc, ProviderRefusal) else exc.code,
+                       plan=plan, counts=counts, began=began, instruction=instruction,
                        usage=usage_counts(body) if exc.code == 'incomplete_response' else None)
             raise
         if response_model and response_model != model:
@@ -340,6 +344,10 @@ class AiClient:
                        response_excerpt=content if self.capture else None)
 
 
+class ProviderRefusal(AiError):
+    """Explicit provider refusal. Keep empty_content compatible for answerless replies."""
+
+
 def parse_reply(body: Any) -> tuple[str, str, dict[str, Any], str | None]:
     """Pull ``(content, finish_reason, usage, response model)`` from one OpenAI-style reply or refuse.
 
@@ -361,6 +369,9 @@ def parse_reply(body: Any) -> tuple[str, str, dict[str, Any], str | None]:
     finish = finish_label(choice.get('finish_reason'))
     usage = usage_counts(body)
     content = choice['message'].get('content')
+    if finish == 'content_filter' or choice['message'].get('refusal'):
+        code = 'provider_refusal' if isinstance(content, str) and content.strip() else 'empty_content'
+        raise ProviderRefusal('the provider declined this request', code=code)
     if not isinstance(content, str) or not content.strip():
         if finish == 'length' and (content is None or isinstance(content, str)):
             raise AiError('the model endpoint reported truncated output without answer text',

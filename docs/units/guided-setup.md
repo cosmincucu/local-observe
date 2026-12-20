@@ -1,7 +1,7 @@
 # Guided setup and trusted execution
 
 Guided setup prepares a small observer configuration over an existing telemetry store
-and an explicitly local model endpoint. It uses platform authentication for planning,
+and an optional local model endpoint. It uses platform authentication for planning,
 human decisions and runner requests. It never starts a service or executes a shell.
 The transport and runner must use independent credentials; never mount a human or
 trusted runner credential in an assistant service.
@@ -30,6 +30,8 @@ Use a private creation umask and an owned 0600 database before enabling either s
 
 | Request | Credential | Body / result |
 |---|---|---|
+| `POST /v1/setup/guide` | proposer or human | `{"answers":{}}` starts the interview. Resubmit accumulated answers to preview the plan. |
+| `POST /v1/setup/checks` | reader, proposer, executor or human | `plan_id` verifies applied files and reads first-check results for that plan. |
 | `POST /v1/setup/plan` | proposer or human | `{ "profile": ... }`; returns deterministic plan, hash ID and local preflight |
 | `POST /v1/setup/decision` | human | `plan_id`, `decision` (`approved` or `denied`), UTC `expires_at` within one hour |
 | `POST /v1/setup/request` | proposer, executor or human | `plan_id`; queues a currently approved plan |
@@ -45,7 +47,70 @@ to its durable human decision. Source drift requires service restart and a new p
 An approval can be withdrawn until application begins. The SQLite write transaction
 serializes withdrawal against application.
 
-The version 1 profile has exactly these fields:
+## Ask the assistant to prepare a plan
+
+Use the proposer credential and the command prefix above. Run `guide` to see the questions and
+available packages. The assistant asks the first missing question in `guide.next_question`,
+then calls `guide --answers answers.json` with the accumulated answers. Answers stay with the
+client. Supply only secret file references. Start with a single declared resource.
+
+```json
+{
+  "name": "store-watch",
+  "resources": ["11111111-1111-4111-8111-111111111111"],
+  "outcomes": ["failure", "finding"],
+  "sources": {
+    "telemetry": {
+      "url": "https://telemetry.example.test",
+      "token_file": "/run/secrets/store-reader",
+      "metric_name": "storage.write_latency_ms"
+    },
+    "available": [],
+    "context": []
+  },
+  "model": null,
+  "cadence": 3600,
+  "privacy": "internal",
+  "adapters": {"type": "recording"},
+  "packages": []
+}
+```
+
+Select package IDs from the catalogue and put the source IDs you can read in
+`sources.available`. A catalogue requirement named `context.*` identifies recorded context.
+Declare the context keys you hold in `sources.context` (bare names, or
+`context.`-prefixed). Context is never inferred from a source permission. A legacy
+`sources.available` list that already carries `context.*` entries is still honoured as a
+declaration. Review the requirements, limits and cost of each package. Look for source IDs
+in `missing_permissions` and context keys in `missing_context`. Either kind of gap keeps
+`coverage` incomplete and the package outside
+`ready_packages`. An absent catalogue still allows empty selection. For AI, supply the
+measured local model block below. Restricted data requires `model: null`. The declared
+outcomes record priorities without changing alert policy.
+
+Read `guide.diff` and save only `guide.profile` as your private profile. Use the same
+`plan` command as for manual setup and compare the plan ID and every file hash with the
+preview. The version 2 profile adds `selection`, `privacy` and `outcomes`. Its
+`investigations.json` is the version 1 package selection for the profile's resource.
+Custom modules and existing profiles stay separate. Changing the selection requires a new
+plan. Package selection alone starts no jobs and grants no access.
+
+For monitoring without AI keep the existing telemetry pipeline and independent alerts running.
+Check a fresh sample of the chosen metric in the native store. The plan omits model files and
+credentials, and sets the model call budget to zero. Leave the observer process off in this
+mode. Running the model observer with a zero budget records an incomplete cycle.
+
+After the trusted runner applies the plan, run `checks PLAN_ID`. This checks the files
+again and lists each selected step. A trusted installation can supply
+`GuidedSetup(..., check_reader=lookup)` where `lookup(plan_id)` reads its recorded step IDs
+and returns each status as `passed`, `failed`, `missing_permission` or `not_checked`.
+Without a result the step stays unchecked. All steps must pass to verify a package.
+Retry only after checking source access and freshness. No assistant request supplies results.
+
+## Manual setup
+
+The version 1 profile has exactly these fields, plus the optional `fact_references`
+described below:
 
 ```json
 {
@@ -88,7 +153,7 @@ appends its API path. This starter does not configure a
 remote-model privacy policy. A Telegram preference may instead name exactly `type`,
 `token_file` and `destination_file`, with both references under `/run/secrets/`.
 
-Application creates `profile.json`, runnable `observer.json`,
+The version 1 model example creates `profile.json`, runnable `observer.json`,
 `observer-environment.json`, `ai-policy.json`, `ai-capability.json` and `channel.json`.
 The environment artifact is a JSON mapping for the launcher, never shell text to source.
 It supplies `LO_CLICKHOUSE_URL`, `LO_CLICKHOUSE_READ_PASSWORD_FILE`, `LO_AI_BASE_URL`,
@@ -97,12 +162,34 @@ It supplies `LO_CLICKHOUSE_URL`, `LO_CLICKHOUSE_READ_PASSWORD_FILE`, `LO_AI_BASE
 destination. Secrets remain mounted; setup neither reads nor copies them. Configure
 the observer's protected runtime directory separately from configuration and Git.
 
-The generated observer runs in recording mode with one metric source and one model
+The model example runs in recording mode with one metric source and one model
 call per cycle. Live model delivery remains disabled even when Telegram is selected.
 `channel.json` records that preference for subsequent independently evaluated channel
 integration. Urgent rule alerts keep their own existing configuration. Preflight
 establishes local filesystem readiness only; endpoint access, metric availability,
 credential validity and measured capabilities require runtime verification.
+
+### Local fact references (opt-in)
+
+A manual version 1 profile may add one optional top-level field, `fact_references: true`.
+With this option enabled, the generated `observer.json` selects
+[fact references](observer-replay.md) by setting its `schema_version` to 2.
+It keeps the single metric and configured interval (3600 seconds for an hourly
+profile) and allows at most one model call per cycle. No retained examples are
+configured (`retrieval_examples: 0`),
+so a cycle retrieves nothing from the journal. The profile has one initial source and
+no further allowed source, so a reply that names a follow-up is refused instead of
+starting another round. `profile.json` records the flag, so the reviewed plan hash
+covers it.
+
+The opt-in is refused unless the profile already declares an explicitly local model
+(`local: true`) and `channel` is exactly `{"type": "recording"}`. `null`, strings,
+numbers, lists and nested arrays are rejected, and so is the same field on a version 2
+guided profile: the flag belongs only to the manual version 1 profile. Omit the field
+and the rendered files are byte-identical to earlier versions. Changing the flag needs
+a new profile, plan and human decision; the observer still records only. To roll back,
+prepare a profile without the field and keep the previous approved configuration
+until the new plan is verified; never edit applied files.
 
 Files are created exclusively with mode 0600, read back and hashed. No existing file
 is overwritten. Paths use directory descriptors and refuse ancestor/target symlinks,
