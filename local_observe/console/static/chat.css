@@ -1,0 +1,1505 @@
+/* Console chat — the Chat tab.
+ *
+ * Loaded only when LO_CONSOLE_CHAT_ENABLED is on (app.py inserts the extra pair of tags next
+ * to the inbox's). Same audience as inbox.css: a home-screen app on an iPhone and an iPad
+ * and an ordinary desktop browser, so the rules are written for 390 px first and widened
+ * at 560 px. Full-width tap targets on the phone, and nothing that needs horizontal
+ * scrolling: a long path or an 8000-character message wraps instead of running off.
+ */
+
+/* The transcript is its own scroll area. Its height is never a number: in the Chat view it
+   is whatever the screen has left between the tabs and the text box (the flex rules under
+   `body.chat-active` below), on any phone, either screen of a foldable, a tablet or a
+   desktop window, and it follows the screen when that changes size. */
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chat-messages > * {
+  flex: 0 0 auto;
+}
+
+/* "Jump to latest": over the bottom edge of the transcript, only for a reader who is not at
+   the end. It carries the count of messages that arrived below them. */
+.chat-jump {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: auto;
+  margin: -56px 12px 12px auto;   /* its own height plus its bottom margin: showing it moves nothing */
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 14px;
+  color: #fff;
+  background: var(--accent-fill);
+  border: 1px solid var(--accent-fill);
+  border-radius: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.chat-jump[hidden] {
+  display: none;
+}
+
+
+
+/* A message read before the last check that did not reach home is marked as not
+   current, so the operator never reads an old conversation as the answer. */
+.chat-messages[data-not-current] {
+  opacity: 0.55;
+}
+
+.chat-message {
+  padding: 10px 12px;
+  background: var(--k-10131a);
+  border: 1px solid var(--k-242a38);
+  border-radius: 10px;
+}
+
+/* The operator's own messages sit on the right, so a conversation reads as one. */
+.chat-message.chat-mine {
+  background: var(--accent-wash);
+  border-color: var(--accent-line);
+  margin-left: 24px;
+}
+
+/* With room to spare a message is as wide as its words, up to four fifths of the
+   conversation (and never a line too long to read): the assistant on the left, the operator
+   on the right. The limit is a share of the space there is, so it grows with the window. */
+@media (min-width: 600px) {
+  .chat-messages > .chat-message {
+    align-self: flex-start;
+    max-width: min(80%, 120ch);
+  }
+
+  .chat-messages > .chat-message.chat-mine {
+    align-self: flex-end;
+    margin-left: 0;
+  }
+}
+
+.chat-message[data-chat-target] {
+  border-color: var(--k-c9953a);
+}
+
+.chat-meta {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--k-8b93a7);
+}
+
+.chat-author {
+  font-weight: 700;
+  color: var(--k-b9c0d0);
+}
+
+.chat-status-working,
+.chat-status-saved {
+  color: var(--k-d9a94f);
+}
+
+.chat-status-replied {
+  color: var(--k-7fd08a);
+}
+
+.chat-status-interrupted {
+  color: var(--k-e08080);
+}
+
+.chat-status-unknown {
+  color: var(--k-d9a94f);
+}
+
+.chat-status-unsent {
+  color: var(--k-8b93a7);
+}
+
+.chat-edited {
+  color: var(--k-8b93a7);
+  font-style: italic;
+}
+
+/* The message's own words: its line breaks survive, and a long value wraps. */
+.chat-text,
+.chat-progress {
+  margin: 0;
+  font: inherit;
+  font-size: 16px;            /* 16 px, or iOS zooms the page when the field is focused */
+  line-height: 1.45;
+  color: var(--k-e8eaf0);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A progress line is a producer's working note, not a reply: quieter than a message. */
+.chat-progress {
+  font-size: 14px;
+  color: var(--k-b9c0d0);
+}
+
+.chat-message.chat-is-progress {
+  background: transparent;
+  border-style: dashed;
+}
+
+/* A message the console wrote itself about a question waiting in Needs you: it is a
+   pointer, not a conversation, so it reads as the console's rather than as anyone's words. */
+.chat-message.chat-from-inbox {
+  background: var(--k-141a16);
+  border-color: var(--k-2c4034);
+}
+
+.chat-link {
+  display: inline-block;
+  min-height: 44px;
+  margin: 8px 0 0;
+  padding: 11px 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+/* The assistant's turn in progress. The moving dots are the only claim the page makes that
+   work is happening now, so they animate only while the page has a live read; on a stale or
+   unreachable read the row keeps its sentence and loses the motion, and a turn that is
+   known to have stopped is red rather than amber in intent. The sentence is what a
+   screen reader announces; the counter is hidden from it, because it changes each poll. */
+.chat-thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--k-b9c0d0);
+  background: var(--k-10131a);
+  border: 1px solid var(--accent-line);
+  border-radius: 10px;
+}
+
+.chat-thinking[hidden] {
+  display: none;
+}
+
+.chat-thinking-dots {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.chat-thinking-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--k-d9a94f);
+  animation: chat-thinking-pulse 1.2s ease-in-out infinite;
+}
+
+.chat-thinking-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.chat-thinking-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes chat-thinking-pulse {
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+.chat-thinking-text {
+  overflow-wrap: anywhere;
+}
+
+.chat-thinking-elapsed {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-8b93a7);
+}
+
+/* Not live: the page has no fresh read, so the dots stand still. */
+.chat-thinking-stale {
+  border-color: var(--k-3b3340);
+  color: var(--k-8b93a7);
+}
+
+.chat-thinking-stale .chat-thinking-dot {
+  animation: none;
+  opacity: 0.4;
+}
+
+/* Not working any more: interrupted, or a state that is genuinely unknown. */
+.chat-thinking-stopped,
+.chat-thinking-unsure {
+  border-color: var(--k-3b2b2b);
+  color: var(--k-d0a0a0);
+}
+
+.chat-thinking-stopped .chat-thinking-dot,
+.chat-thinking-unsure .chat-thinking-dot {
+  animation: none;
+  opacity: 0.4;
+}
+
+/* A device asked for less motion: the sentence carries the state on its own. */
+@media (prefers-reduced-motion: reduce) {
+  .chat-thinking-dot {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.chat-retry,
+.chat-secondary {
+  min-height: 44px;
+  margin: 10px 8px 0 0;
+  padding: 10px 14px;
+  font-size: 15px;
+  color: var(--k-dfe4ef);
+  background: var(--k-2a3242);
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+}
+
+.chat-secondary {
+  color: var(--k-b9c0d0);
+  background: transparent;
+}
+
+.chat-ask {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--k-d9a94f);
+}
+
+/* Why the run ended, in the harness's own words: a quiet line under the message, so the
+   status word stays what is known about its effects and this line says why it stopped. */
+.chat-detail {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--k-9aa3b5);
+  overflow-wrap: anywhere;
+}
+
+/* Unreachable home: one sentence the operator can act on, then Retry, at the top of the
+   card. It is a block rather than a line of the status paragraph so the sentence stays
+   exactly the sentence while the paragraph holds the last readable answer. */
+.chat-unreachable {
+  display: block;
+  margin: 10px 0;
+  padding: 12px;
+  background: var(--k-241b16);
+  border: 1px solid var(--k-4a3a24);
+  border-radius: 10px;
+}
+
+.chat-unreachable[hidden] {
+  display: none;
+}
+
+.chat-unreachable-said {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--k-e8b464);
+}
+
+.chat-empty[hidden] {
+  display: none;
+}
+
+/* The composer: the field takes the width, Send sits under it on a phone. */
+.chat-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--k-1c2230);
+}
+
+#chat-text {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--k-e8eaf0);
+  background: var(--k-10131a);
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+#chat-send {
+  min-height: 52px;
+  font-size: 17px;
+}
+
+/* From a small tablet up the field and Send share one row. Send carries .inbox-primary, which
+   is a full-width block for the phone; in a row that width must be given back, or the button
+   takes the whole line, squeezes the field to nothing and overflows the card. */
+@media (min-width: 560px) {
+  .chat-composer {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+
+  #chat-text {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  #chat-send {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 120px;
+    margin-top: 0;
+  }
+}
+
+/* A desktop browser (mouse or trackpad): finger-sized controls are not needed. An iPad keeps
+   the touch sizes above because its pointer is coarse. */
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  #chat-text {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 15px;
+  }
+
+  #chat-send {
+    min-width: 96px;
+    min-height: 44px;
+    font-size: 15px;
+  }
+}
+
+/* ── Chat laid out like a chat product ────────────────────────────────────────
+   While the Chat tab is showing, the page is three regions that fill the screen and do not
+   move: the header and the tabs, the conversation (the only thing that scrolls), and the
+   text box. `--chat-height` is the visual viewport's height when the browser reports one
+   (an iPhone with its keyboard up); `100dvh` otherwise. */
+body.chat-active {
+  height: 100vh;
+  height: 100dvh;
+  height: var(--chat-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+body.chat-active > header {
+  flex: 0 0 auto;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+/* The Chat view says when it last read home in its own first line, so on a narrow screen
+   the header's copy of that sentence gives its row to the conversation. */
+@media (max-width: 599px) {
+  body.chat-active .app-link {
+    display: none;
+  }
+}
+
+body.chat-active > main {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding-top: 10px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+body.chat-active #inbox-shell,
+body.chat-active #inbox-view-chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body.chat-active .inbox-tabs {
+  flex: 0 0 auto;
+  position: static;
+  margin-bottom: 10px;
+  padding: 0;
+}
+
+body.chat-active #inbox-view-chat > .card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+  padding: 12px 14px;
+}
+
+/* The tab already says "Chat"; the heading is kept for a screen reader and takes no room. */
+body.chat-active #inbox-view-chat > .card > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+body.chat-active #chat-state {
+  flex: 0 0 auto;
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+
+body.chat-active .chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  margin: 6px 0;
+  padding-right: 4px;
+}
+
+body.chat-active .chat-unreachable,
+body.chat-active .chat-thinking,
+body.chat-active .chat-empty,
+body.chat-active .chat-composer {
+  flex: 0 0 auto;
+}
+
+body.chat-active .chat-jump {
+  flex: 0 0 auto;
+  align-self: flex-end;
+}
+
+/* The text box and Send share one row at every width, as in every chat product: the field
+   takes the room, grows with what is typed (chat.js) up to about six lines, and Send is a
+   compact button beside it. */
+.chat-composer {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+}
+
+#chat-text {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 48px;
+  max-height: 168px;
+  padding: 12px;
+  resize: none;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+#chat-send {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 76px;
+  min-height: 48px;
+  margin-top: 0;
+  padding: 10px 16px;
+  font-size: 16px;
+}
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  #chat-text { min-height: 44px; padding: 10px 12px; }
+  #chat-send { min-height: 44px; min-width: 88px; font-size: 15px; }
+
+  /* A mouse or trackpad needs no finger-sized target: 24 by 24 is the rule there. */
+  .chat-jump { min-height: 40px; margin-top: -52px; }
+  .chat-link { min-height: 24px; padding: 2px 0; }
+}
+
+/* A short screen (a phone on its side, a small folded outer screen, a keyboard taking half the
+   height): the header gives its room to the conversation. Decided by the height actually
+   available, never by a device. */
+@media (max-height: 560px) {
+  body.chat-active > header {
+    display: none;
+  }
+
+  body.chat-active #chat-state {
+    display: none;
+  }
+
+  body.chat-active > main {
+    padding-top: 6px;
+  }
+
+  body.chat-active .inbox-tabs {
+    margin-bottom: 6px;
+  }
+}
+
+/* ── the live view of a session the assistant starts ────────────────────────────
+   A wide screen puts it in a second column beside the conversation, and the conversation
+   keeps the larger share of the width. A narrow one puts it in a strip above the text box:
+   the newest step and the elapsed time while it is closed, and a sheet of at most half the
+   room when it is opened, so the conversation and the text box both stay visible. Every
+   value in it is text set by chat.js, and a line of it wraps rather than running off. */
+.chat-panes {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat-conversation {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat-live {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-width: 0;
+  margin-top: 8px;
+  background: var(--k-10131a);
+  border: 1px solid var(--accent-line);
+  border-radius: 10px;
+}
+
+.chat-live[hidden] {
+  display: none;
+}
+
+.chat-live-head {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.chat-live-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chat-live-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--k-e8eaf0);
+  overflow-wrap: anywhere;
+}
+
+.chat-live-state {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--k-8b93a7);
+}
+
+.chat-live[data-state="completed"] .chat-live-state {
+  color: var(--k-7fd08a);
+}
+
+.chat-live[data-state="failed"] .chat-live-state,
+.chat-live[data-state="cancelled"] .chat-live-state {
+  color: var(--k-e08080);
+}
+
+.chat-live-dismiss {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 14px;
+  color: var(--k-b9c0d0);
+  background: transparent;
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+}
+
+.chat-live-meta,
+.chat-live-stats,
+.chat-live-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--k-8b93a7);
+  overflow-wrap: anywhere;
+}
+
+.chat-live-note {
+  color: var(--k-d9a94f);
+}
+
+.chat-live-note[hidden] {
+  display: none;
+}
+
+/* Closed, the strip is one line: the newest step and the time the run has been going. That
+   is the whole of what it says while the conversation has the rest of the screen. */
+.chat-live-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--k-b9c0d0);
+}
+
+.chat-live-newest {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* Two lines of the newest step, wrapped: the strip is the newest line, not a cut-off of it.
+     A longer step is in the sheet, one press away. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.chat-live-now {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-8b93a7);
+}
+
+.chat-live-toggle {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--accent-text);
+  background: transparent;
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+}
+
+/* Closed on a narrow screen, the strip is the newest step and the time the run has been
+   going, under the title, with one control. The state, the figures and Dismiss are in the
+   sheet, which has the room for them: a strip that showed all of it would leave the
+   conversation nothing on a phone held on its side. */
+.chat-live-title-row .chat-live-state,
+.chat-live-title-row .chat-live-dismiss,
+.chat-live-meta,
+.chat-live-stats {
+  display: none;
+}
+
+.chat-live.chat-live-open .chat-live-strip {
+  display: none;
+}
+
+.chat-live.chat-live-open .chat-live-title-row .chat-live-state,
+.chat-live.chat-live-open .chat-live-title-row .chat-live-dismiss {
+  display: block;
+}
+
+.chat-live-lines {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 10px 8px;
+}
+
+/* Opened: a share of the visible height, well inside the half of the height the sheet may
+   take, so the text box and a message or two of the conversation stay on the screen at the
+   same time. `dvh`, not a percentage of its parent: on a phone the parent's height is not
+   always definite. */
+.chat-live.chat-live-open {
+  max-height: 30vh;
+  max-height: 30dvh;
+}
+
+.chat-live.chat-live-open .chat-live-meta,
+.chat-live.chat-live-open .chat-live-stats {
+  display: block;
+}
+
+.chat-live.chat-live-open .chat-live-lines {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chat-live-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--k-e8eaf0);
+}
+
+.chat-live-when {
+  flex: 0 0 auto;
+  color: var(--k-8b93a7);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-live-kind {
+  flex: 0 0 auto;
+  min-width: 7.5em;
+  color: var(--accent-text);
+}
+
+.chat-live-kind-note {
+  color: var(--k-d9a94f);
+}
+
+.chat-live-kind-result {
+  color: var(--k-8b93a7);
+}
+
+/* The step's own words: a command line, a path or a paragraph all wrap, and none of them
+   puts a horizontal scrollbar on the page. */
+/* Where the box is too narrow to give them eleven characters beside the time and the kind,
+   the words take the next row at the full width: they used to be squeezed into a column a
+   word wide. Decided by the box, so it holds in a sheet, a column or a card. */
+.chat-live-line-text {
+  flex: 1 1 11em;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-live-empty {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--k-8b93a7);
+}
+
+.chat-live-empty[hidden] {
+  display: none;
+}
+
+/* A wide screen, tall enough for two columns: the conversation on the left at the larger
+   share of the width, the live view on the right beside it from the top of the card to the
+   text box, and the text box still under the conversation. */
+/* The same two columns in a wide and short window (the "laptop view" of
+   a foldable that is partly closed): the tabs stand at the side there (inbox.css), and a
+   sheet over the text box would be a hundred pixels of steps, while a column beside the
+   conversation is the whole height of the window. */
+@media (min-width: 840px) and (min-height: 480px), (min-width: 760px) and (max-height: 480px) {
+  body.chat-active .chat-panes.chat-has-live {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "conversation live" "composer live";
+    column-gap: 14px;
+    align-items: stretch;
+  }
+
+  body.chat-active .chat-has-live .chat-conversation {
+    grid-area: conversation;
+  }
+
+  body.chat-active .chat-has-live .chat-composer {
+    grid-area: composer;
+  }
+
+  body.chat-active .chat-live {
+    grid-area: live;
+    margin-top: 0;
+  }
+
+  /* At this width the steps are always shown, so the strip and its one control go. */
+  body.chat-active .chat-live .chat-live-strip,
+  body.chat-active .chat-live .chat-live-toggle,
+  body.chat-active .chat-live.chat-live-open .chat-live-strip,
+  body.chat-active .chat-live.chat-live-open .chat-live-toggle {
+    display: none;
+  }
+
+  body.chat-active .chat-live .chat-live-meta,
+  body.chat-active .chat-live .chat-live-stats,
+  body.chat-active .chat-live.chat-live-open .chat-live-meta,
+  body.chat-active .chat-live.chat-live-open .chat-live-stats {
+    display: block;
+  }
+
+  body.chat-active .chat-live .chat-live-title-row .chat-live-state,
+  body.chat-active .chat-live .chat-live-title-row .chat-live-dismiss,
+  body.chat-active .chat-live.chat-live-open .chat-live-title-row .chat-live-state,
+  body.chat-active .chat-live.chat-live-open .chat-live-title-row .chat-live-dismiss {
+    display: block;
+  }
+
+  body.chat-active .chat-live .chat-live-lines,
+  body.chat-active .chat-live.chat-live-open .chat-live-lines {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  /* Beside the conversation the live view is a column of the card, as tall as it is:
+     nothing here caps its height. */
+  body.chat-active .chat-live.chat-live-open {
+    max-height: none;
+  }
+}
+
+/* A short screen (a phone on its side, the cover screen of a foldable, an on-screen keyboard
+   taking the lower half): the closed strip is one row, the newest step and the time beside
+   the one control, and the title waits in the sheet. The conversation and the text box keep
+   their places. */
+@media (max-height: 560px) {
+  .chat-live {
+    margin-top: 4px;
+  }
+
+  .chat-live-head {
+    padding: 4px 8px;
+  }
+
+  .chat-live-title-row {
+    display: none;
+  }
+
+  .chat-live.chat-live-open .chat-live-title-row {
+    display: flex;
+  }
+
+  .chat-live-newest {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  /* The sheet on a screen this short keeps the title, the figures and the steps: the agent
+     and the model wait for a screen that can hold them. */
+  .chat-live.chat-live-open .chat-live-meta {
+    display: none;
+  }
+}
+
+/* Shorter than the width classes call short: the open sheet is the title, one row of figures
+   and the steps. Below 480 px even the figures wait, because the steps and the text box are
+   what the operator came for and there is no height for a third. */
+@media (max-height: 600px) {
+  .chat-live.chat-live-open .chat-live-meta {
+    display: none;
+  }
+}
+
+@media (max-height: 480px) {
+  /* A screen this short: the sheet is about a quarter of it, which is what leaves the steps,
+     the text box and a message of the conversation all on it at once. 27, not 26: where the
+     system font is a tall one (a Linux desktop), 26 leaves the steps less than two lines. */
+  .chat-live.chat-live-open {
+    max-height: 27vh;
+    max-height: 27dvh;
+  }
+
+  .chat-live.chat-live-open .chat-live-stats {
+    display: none;
+  }
+}
+
+/* Wide and short, but too narrow for the session's column beside the conversation: the tabs stand at the side there (inbox.css) and no longer take a row, so the
+   sheet may have a little more of the height than on an upright phone. */
+@media (min-width: 640px) and (max-height: 480px) {
+  .chat-live.chat-live-open {
+    max-height: 36vh;
+    max-height: 36dvh;
+  }
+}
+
+/* A session is showing and the window has room (width class "large"): the page itself grows, so
+   the session's steps get a real column instead of two fifths of a reading-width card. Without a
+   session the page keeps its reading width. Sized by the window, never by a device. */
+@media (min-width: 1200px) and (min-height: 480px) {
+  body.chat-active .chat-panes.chat-has-live {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 10fr);
+  }
+}
+
+/* In a wide and short window the two columns are close to equal: the window is only as wide
+   as two phones, and a session's steps need a phone's width to be read. */
+@media (min-width: 760px) and (max-width: 1199px) and (max-height: 480px) {
+  body.chat-active .chat-panes.chat-has-live {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 10fr);
+  }
+}
+
+/* The conversation has the whole card at every width unless a session the assistant started is
+   showing. The panel that stood in the right half of a wide window
+   with what is running and what needs the operator is gone: the Needs you and Running tabs
+   carry those counts (inbox.css, `.inbox-count`). */
+
+/* ── the working line's controls: Stop, and the command the assistant is waiting on ──────
+   The line wraps, so the card and the note take a row of their own at every width; the
+   command scrolls inside its own box and never widens the page. */
+.chat-thinking-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.chat-thinking button {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+}
+
+.chat-thinking .chat-thinking-stop {
+  flex: 0 0 auto;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 4px 16px;
+}
+
+/* Stop sits inside the line, so the line stays one row tall with it there. */
+.chat-thinking {
+  margin-bottom: 8px;
+  padding-top: 0;
+  padding-bottom: 0;
+  min-height: 44px;
+}
+
+.chat-approval {
+  align-self: stretch;
+  min-width: 0;
+  margin: 8px 0 4px;
+  padding: 0.75rem;
+  border: 1px solid var(--warn, var(--k-d29922));
+  border-radius: 10px;
+  background: rgba(210, 153, 34, 0.08);
+}
+
+.chat-approval-title {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+}
+
+.chat-approval-why,
+.chat-approval-note {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.chat-approval-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
+
+.chat-approval-command {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+  background: var(--shade-block);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+}
+
+.chat-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+/* The answers are buttons of their natural size, in a row that wraps; they are not bars
+   across the card. On a narrow screen two share a row so four answers take two rows. */
+.chat-approval .chat-approval-actions button {
+  flex: 0 1 auto;
+  display: inline-block;
+  width: auto;
+  min-width: 7rem;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 15px;
+}
+
+@media (max-width: 599px) {
+  .chat-approval .chat-approval-actions button {
+    flex: 1 1 calc(50% - 0.5rem);
+    min-width: 0;
+    padding: 8px 10px;
+  }
+}
+
+/* A wide window with a mouse or trackpad needs no finger-sized target. */
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .chat-approval .chat-approval-actions button {
+    min-height: 36px;
+    padding: 6px 14px;
+  }
+}
+
+/* A short screen (a phone on its side): the working line gives its padding and half its
+   margin back to the conversation, so Stop costs the conversation nothing there. */
+@media (max-height: 560px) {
+  .chat-thinking {
+    margin-bottom: 4px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+/* The narrowest screens: the sentence, the time and Stop share one row, so the three dots
+   (decoration; the sentence says the same) give their room to the sentence. */
+@media (max-width: 400px) {
+  .chat-thinking-dots {
+    display: none;
+  }
+
+  .chat-thinking .chat-thinking-stop {
+    padding: 4px 12px;
+  }
+}
+
+/* ── attachments ──────────────────────────────────────────────────────────────
+   Attach sits before the text box on the composer's one row; what is attached is a tray on
+   a row of its own above it, which scrolls sideways rather than growing the composer. A
+   message shows its pictures in fixed boxes, so a picture that arrives late moves nothing. */
+.chat-composer {
+  flex-wrap: wrap;
+}
+
+/* The text box takes what the two buttons leave and never forces a second row. */
+.chat-composer #chat-text {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+
+.chat-attach-plus {
+  display: none;
+  font-size: 22px;
+  line-height: 1;
+}
+
+@media (max-width: 479px) {
+  .chat-attach-word { display: none; }
+  .chat-attach-plus { display: inline; }
+  .chat-composer .chat-attach-button { min-width: 48px; padding: 10px 0; }
+}
+
+.chat-composer .chat-attach-button {
+  flex: 0 0 auto;
+  display: inline-block;
+  width: auto;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 15px;
+}
+
+.chat-attach-tray {
+  flex: 1 1 100%;
+  order: -1;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.chat-attach-tray[hidden] {
+  display: none;
+}
+
+.chat-attach-chip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(100%, 26rem);
+  padding: 4px 6px 4px 4px;
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+  background: var(--k-10131a);
+  font-size: 13px;
+}
+
+.chat-attach-failed {
+  border-color: var(--k-b3261e);
+}
+
+.chat-attach-thumb {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.chat-attach-name {
+  min-width: 0;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-attach-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--k-8b93a7);
+  overflow-wrap: anywhere;
+}
+
+.chat-attach-failed .chat-attach-note {
+  color: var(--k-ff8a80);
+}
+
+.chat-attach-chip .chat-attach-remove {
+  flex: 0 0 auto;
+  display: inline-block;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.chat-attach-count {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--k-8b93a7);
+}
+
+.chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.chat-attachment {
+  display: block;
+  min-width: 0;
+}
+
+.chat-attachment-image {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  height: 150px;
+  object-fit: contain;
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+  background: var(--k-0b0d12);
+}
+
+.chat-attachment-file {
+  display: inline-block;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--k-2f384a);
+  border-radius: 8px;
+  color: var(--accent-bright);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .chat-composer .chat-attach-button { min-height: 44px; }
+  .chat-attach-chip .chat-attach-remove { min-height: 32px; }
+  .chat-attachment-file { min-height: 0; padding: 6px 10px; }
+}
+
+/* ── what the assistant did during a turn, and adding to one ────────────────────────
+   Two switches above the conversation, off unless pressed; a strip under the operator's message
+   for a turn that has something to show; and, only while the assistant works, a row above the text
+   box for the second thing the text can do. Nothing here has a width of its own: the strip
+   is as wide as the conversation lets it be, a long command wraps, and a call's line keeps
+   its state word on screen by letting the command give way. */
+.chat-view-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 0;
+}
+
+.chat-view-options[hidden],
+.chat-view-toggle[hidden] {
+  display: none;
+}
+
+.chat-view-toggle {
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--k-aeb6c6);
+  background: transparent;
+  border: 1px solid var(--k-2f384a);
+  border-radius: 22px;
+}
+
+/* On is said twice: by the fill and by the mark before the word, so it does not rest on
+   colour alone. */
+.chat-view-toggle::before {
+  content: "○ ";
+}
+
+.chat-view-toggle[aria-pressed="true"] {
+  color: var(--k-e8eaf0);
+  background: var(--accent-wash);
+  border-color: var(--accent-line-strong);
+}
+
+.chat-view-toggle[aria-pressed="true"]::before {
+  content: "● ";
+}
+
+.chat-trace {
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--k-2f384a);
+  min-width: 0;
+}
+
+.chat-trace-line,
+.chat-trace-call-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: var(--k-aeb6c6);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.chat-trace-line::before,
+.chat-trace-call-line::before {
+  content: "▸";
+  flex: 0 0 auto;
+  color: var(--k-6f7a8e);
+}
+
+.chat-trace-line[aria-expanded="true"]::before,
+.chat-trace-call-line[aria-expanded="true"]::before {
+  content: "▾";
+}
+
+.chat-trace-body {
+  padding: 0 0 6px 8px;
+  min-width: 0;
+}
+
+.chat-trace-calls {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A long tool name wraps too: nothing on the line may push the state word off it. */
+.chat-trace-call-tool {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--k-e8eaf0);
+}
+
+/* The start of the command wraps in the room the tool's name and the state word leave, so
+   the state word is always readable; opened, the command is shown whole. */
+.chat-trace-call-input {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+.chat-trace-call-state {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: var(--k-8a94a8);
+}
+
+.chat-trace-call-failed .chat-trace-call-state {
+  color: var(--k-ff9c8a);
+  font-weight: 600;
+}
+
+.chat-trace-call-detail {
+  padding: 0 8px 8px 24px;
+  min-width: 0;
+}
+
+.chat-trace-label {
+  margin: 6px 0 2px;
+  font-size: 12px;
+  color: var(--k-8a94a8);
+}
+
+.chat-trace-pre {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--k-d5dae6);
+  background: var(--k-0b0d12);
+  border: 1px solid var(--k-242a38);
+  border-radius: 8px;
+}
+
+.chat-trace-gap {
+  margin: 4px 0;
+  color: var(--k-8b93a7);
+  font-size: 12px;
+  font-style: italic;
+  text-align: center;
+}
+
+.chat-trace-reasoning {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--k-c3cad8);
+}
+
+.chat-trace-event,
+.chat-trace-note {
+  margin: 4px 0;
+  padding: 0 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--k-8a94a8);
+}
+
+/* An addition to a turn: the operator's words, set apart from a message by its edge. */
+.chat-message.chat-is-steer {
+  border-style: dashed;
+}
+
+.chat-message.chat-steer-not_added,
+.chat-message.chat-steer-unconfirmed {
+  border-color: var(--k-6a4a2a);
+}
+
+.chat-steer-row {
+  flex: 1 1 100%;
+  order: -2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.chat-steer-row[hidden] {
+  display: none;
+}
+
+.chat-composer .chat-steer-button {
+  flex: 0 0 auto;
+  display: inline-block;
+  width: auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+
+.chat-steer-hint {
+  flex: 1 1 8rem;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--k-8a94a8);
+}
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .chat-view-toggle { min-height: 32px; padding: 4px 12px; }
+  .chat-trace-line,
+  .chat-trace-call-line { min-height: 28px; padding: 3px 8px; }
+  .chat-composer .chat-steer-button { min-height: 44px; }
+}
+
+/* A short screen (a keyboard up, a phone on its side) gives rows back to the conversation:
+   the two switches and the hint go, and on the shortest the button joins the text box's row
+   instead of taking one of its own. */
+@media (max-height: 640px) {
+  .chat-steer-hint { display: none; }
+}
+
+@media (max-height: 560px) {
+  .chat-view-options { display: none; }
+}
+
+@media (max-height: 480px) {
+  .chat-steer-row { flex: 0 0 auto; order: 0; }
+}
+
+/* ── a phone partly closed like a laptop (inbox.css holds the arrangement) ─────
+   The conversation has the whole upper half, the half that stands up. The text box is in the
+   lower half under the tabs, where a laptop has its keys. Tapping it brings the on-screen
+   keyboard up over that half; the arrangement then steps aside (inbox.js) and the page is
+   what is visible above the keyboard, text box included, exactly as on any phone. */
+html.fold-laptop body.chat-active .chat-composer {
+  position: fixed;
+  top: calc(var(--fold-low) + 88px);
+  right: calc(16px + env(safe-area-inset-right));
+  left: calc(16px + env(safe-area-inset-left));
+  z-index: 6;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

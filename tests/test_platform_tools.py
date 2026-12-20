@@ -964,7 +964,7 @@ class ExtraRefusalTests(unittest.TestCase):
         self.assertIsInstance(refusal, tools.McpExtraNotInstalled)
         self.assertIn("No module named 'mcp'", str(refusal))
         self.assertIn('local-observe[mcp]', str(refusal))
-        self.assertIn('mcp==1.29.1', str(refusal))
+        self.assertIn('mcp==1.30.0', str(refusal))
         self.assertIn('local-observe[mcp]', str(tools.mcp_extra_refusal()))
 
     @unittest.skipIf(importlib.util.find_spec('mcp'),

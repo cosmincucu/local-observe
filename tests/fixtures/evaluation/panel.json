@@ -1,0 +1,140 @@
+{
+  "start": "2026-01-11T00:00:00Z",
+  "history_ms": [
+    5.9,
+    6.1,
+    6.3
+  ],
+  "threshold_ms": 80,
+  "values_ms": [
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    92,
+    6,
+    6,
+    6,
+    6,
+    84.2,
+    72,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    null,
+    6,
+    6,
+    6
+  ],
+  "recordings": {
+    "hypotheses": {"6": "load"},
+    "observer": {
+      "6": "threshold",
+      "12": "anomaly",
+      "18": "failure"
+    },
+    "facts": {
+      "6": "threshold",
+      "12": "anomaly",
+      "18": "failure"
+    },
+    "with_reference": {
+      "6": "threshold",
+      "11": "anomaly",
+      "13": "anomaly",
+      "12": "anomaly",
+      "18": "failure"
+    },
+    "specialist_changes": {
+      "12": "quiet",
+      "13": "quiet",
+      "16": "coverage"
+    }
+  },
+  "truth": {
+    "incidents": [
+      [
+        "burst",
+        6,
+        7,
+        "threshold"
+      ],
+      [
+        "store-slow",
+        11,
+        13,
+        "anomaly"
+      ],
+      [
+        "gap",
+        16,
+        17,
+        "coverage"
+      ],
+      [
+        "missing",
+        20,
+        21,
+        "coverage"
+      ]
+    ],
+    "unknown_hours": [
+      22
+    ],
+    "benign_hours": [
+      13
+    ],
+    "confirmed_causes": {
+      "burst": "load"
+    },
+    "useful": [
+      "burst",
+      "store-slow",
+      "gap"
+    ]
+  },
+  "prior": {
+    "eligible-quiet-miss": [
+      "historical",
+      "2026-01-10T09:25:00Z",
+      "feedback-quiet-miss"
+    ],
+    "eligible-unrelated": [
+      "other",
+      "2026-01-10T07:40:00Z",
+      "feedback-unrelated"
+    ],
+    "held-out-relative": [
+      "store-slow",
+      "2026-01-10T11:20:00Z",
+      "feedback-held-out"
+    ],
+    "future-correction": [
+      "later",
+      "2026-01-12T12:00:00Z",
+      "feedback-future"
+    ],
+    "withdrawn": [
+      "withdrawn",
+      "2026-01-10T07:15:00Z",
+      "feedback-withdrawn-approved"
+    ]
+  },
+  "sample_call": {
+    "deployment": "local-16gb",
+    "pool_member": "single",
+    "weights_sha256": null,
+    "elapsed_ms": 420,
+    "input_tokens": 800,
+    "output_tokens": 90,
+    "peak_vram_bytes": 12000000000,
+    "usd_per_million": null
+  },
+  "review_seconds": 120
+}

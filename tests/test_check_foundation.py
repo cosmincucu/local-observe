@@ -147,7 +147,10 @@ class ShippedManifestsTests(unittest.TestCase):
         # `mcp` extra has somewhere to live that is not the platform image). Same shape as crowdsec and
         # ai: in no shipped example, so its manifest is read directly by tests/test_mcp_component.py.
         # anomaly component and chat integration moved it first; 16 is the wave-7 total.
-        self.assertEqual(len(files), 16, "the component set changed shape; update this list")
+        # 16 -> 17: the console adds components/control/console (the installable app for assisted
+        # operation, on its own image). It is in no shipped example. Its credentials are files in one
+        # read-only directory named by a path variable, so the credential walk below passes unchanged.
+        self.assertEqual(len(files), 17, "the component set changed shape; update this list")
         for path in files:
             with self.subTest(manifest=path.relative_to(ROOT).as_posix()):
                 self.assertEqual(checks.check_credential_files(checks.read_yaml(path)), [])

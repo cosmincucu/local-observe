@@ -31,6 +31,19 @@ def example_profile():
             'channel': {'type': 'recording'}}
 
 
+# Exact version 1 artifacts of example_profile() at destination /configured/example,
+# recorded before the optional fact-reference field existed. A profile without that
+# field must keep rendering these bytes.
+LEGACY_RENDER_SHA256 = {
+    'ai-capability.json': 'b246a7385b5c6a3f26709eebeda38fa552efccae0335e824bffd59924a71c5d5',
+    'ai-policy.json': '6a3d63f09d5517b2b4e934d344aca6bdc6586af3de60afb1b470ace6740be8a4',
+    'channel.json': 'a9e4ddcdb7962d97c9230bd25f29cfa66d4b992917daa910656456e412c736ac',
+    'observer-environment.json': '7de6121548efb1bb4f875c41c66594275aff958e2d09a8a67edabc4c6103f231',
+    'observer.json': 'd834356b8e85e8bac9f32f15e07e84b361e517075ba506af7560806eb3a9ec8c',
+    'profile.json': '70f055d16fcc84500daf2a1d6892eafab04b240e96f17b4b9ca95924a3de5fcb',
+}
+
+
 @unittest.skipUnless(os.name == 'posix', 'guided setup requires descriptor-relative POSIX operations')
 class GuidedTests(unittest.TestCase):
     def setUp(self):
@@ -103,6 +116,85 @@ class GuidedTests(unittest.TestCase):
     def test_generated_config_validates_with_observer_contract(self):
         from local_observe.observer.contract import Config
         Config.from_dict(guided.observer_inputs(self.profile))
+
+    def test_legacy_profile_render_is_unchanged(self):
+        artifacts = guided.render(example_profile(), '/configured/example')
+        self.assertEqual({name: hashlib.sha256(data).hexdigest() for name, data in artifacts.items()},
+                         LEGACY_RENDER_SHA256)
+        self.assertNotIn('fact_references', json.loads(artifacts['profile.json']))
+        self.assertEqual(json.loads(artifacts['observer.json'])['schema_version'], 1)
+        # An explicit false is the same choice as omitting the field.
+        self.assertEqual(guided.observer_inputs({**example_profile(), 'fact_references': False})['schema_version'], 1)
+
+    def fact_profile(self):
+        return {**self.profile, 'fact_references': True}
+
+    def test_fact_references_render_local_schema_two_recording_configuration(self):
+        from local_observe.observer.contract import Config
+        profile = self.fact_profile()
+        inputs = guided.observer_inputs(profile)
+        self.assertEqual(inputs['schema_version'], 2)
+        self.assertEqual((inputs['cadence_seconds'], inputs['window_seconds']), (3600, 3600))
+        self.assertEqual((inputs['max_sources'], inputs['max_model_calls'], inputs['retrieval_examples']),
+                         (1, 1, 0))
+        self.assertEqual((inputs['mode'], inputs['sources'][0]['query_type']), ('recording', 'metric-threshold'))
+        config = Config.from_dict(inputs)
+        self.assertEqual((config.schema_version, config.max_model_calls, config.retrieval_examples), (2, 1, 0))
+        artifacts = guided.render(profile, '/configured/example')
+        self.assertIs(json.loads(artifacts['profile.json'])['fact_references'], True)
+        self.assertEqual(json.loads(artifacts['channel.json']), {
+            'schema_version': 1, 'mode': 'recording', 'requested_channel': {'type': 'recording'},
+            'model_delivery_enabled': False})
+        self.profile = profile
+        plan = self.queue()
+        code, receipt = self.post(self.runner, 'apply', {'plan_id': plan['plan_id']})
+        self.assertEqual(code, 200, receipt)
+        target = self.root / 'example'
+        observer = json.loads((target / 'observer.json').read_text(encoding='utf-8'))
+        self.assertEqual(observer['schema_version'], 2)
+        Config.from_dict(observer)
+        self.assertIs(json.loads((target / 'profile.json').read_text(encoding='utf-8'))['fact_references'], True)
+
+    def test_fact_references_cite_current_ids_and_refuse_follow_up(self):
+        from local_observe.observer import ObserverError, facts
+        from local_observe.observer.contract import Config, encoded, snapshot, utc
+        now = dt.datetime(2026, 1, 1, 12, 0, tzinfo=dt.timezone.utc)
+        config = Config.from_dict(guided.observer_inputs(self.fact_profile()))
+        window = {'start': utc(now - dt.timedelta(seconds=3600)), 'end': utc(now)}
+        source = config.sources[0]
+        raw = {'schema_version': 1, 'source': source.id, 'query_type': source.query_type,
+               'resource_id': source.resource_id, 'window': window,
+               'observed_at': utc(now - dt.timedelta(seconds=30)),
+               'rows': [{'timestamp': utc(now - dt.timedelta(seconds=600)), 'value': 6.1,
+                         'labels': {'device': 'synthetic'}},
+                        {'timestamp': utc(now - dt.timedelta(seconds=60)), 'value': 78.1,
+                         'labels': {'device': 'synthetic'}}]}
+        item = snapshot(source, raw, window, config, now)
+        fact_id = facts.packet([item])[0][0]['delta'][0]
+        answer = {'schema_version': 2, 'decision': 'watch', 'rationale': 'Raw values moved.',
+                  'fact_ids': [fact_id], 'findings': [], 'conflicts': [], 'follow_up': []}
+        validated, detail = facts.resolve(encoded(answer), [item], set())
+        self.assertEqual(detail['fact_ids'], [fact_id])
+        self.assertEqual(sorted(c['value'] for c in validated['citations']), [6.1, 78.1])
+        # One initial source leaves no allowed follow-up ID, so a second round is refused here.
+        for follow_up in (['telemetry-metric'], ['caller']):
+            with self.assertRaisesRegex(ObserverError, 'unknown_follow_up'):
+                facts.resolve(encoded({**answer, 'follow_up': follow_up}), [item], set())
+
+    def test_fact_references_reject_invalid_flags_and_incompatible_profiles(self):
+        telegram = {'type': 'telegram', 'token_file': '/run/secrets/channel-token',
+                    'destination_file': '/run/secrets/channel-destination'}
+        invalid = [{**self.profile, 'fact_references': value}
+                   for value in (None, 'true', 'yes', 1, 0, [], [True], {'enabled': True}, [[True]])]
+        invalid.append({**self.profile, 'fact_references': True, 'model': None})
+        invalid.append({**self.profile, 'fact_references': True,
+                        'model': {**self.profile['model'], 'local': False}})
+        invalid.append({**self.profile, 'fact_references': True, 'channel': telegram})
+        invalid.append({**self.profile, 'schema_version': 2, 'privacy': 'internal', 'outcomes': ['finding'],
+                        'selection': {'schema_version': 1, 'packages': []}, 'fact_references': True})
+        for document in invalid:
+            self.assertEqual(self.post(self.agent, 'plan', {'profile': document})[0], 400)
+        self.assertEqual(list(self.root.iterdir()), [])
 
     def test_agent_and_reader_cannot_approve_apply_or_fabricate_identity(self):
         plan = self.prepare()['plan_id']

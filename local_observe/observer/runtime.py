@@ -10,7 +10,8 @@ import uuid
 from dataclasses import asdict, replace
 
 from .adapters import Model, Sources
-from .contract import Config, ObserverError, digest, encoded, model_answer, redact, require, snapshot, utc
+from . import facts
+from .contract import Config, ObserverError, digest, encoded, model_answer, name, redact, require, snapshot, utc
 from .journal import Journal
 from .provenance import build_provenance, validate_route_receipt
 
@@ -46,8 +47,16 @@ class Observer:
         self.clock = clock or (lambda: dt.datetime.now(dt.timezone.utc))
 
     def run(self, cycle_id: str | None = None) -> dict:
-        now, began = self.clock(), time.monotonic()
-        cycle_id = cycle_id or 'cycle-' + uuid.uuid4().hex
+        cycle_id = name(cycle_id or 'cycle-' + uuid.uuid4().hex)
+        require(not cycle_id.startswith(('scheduled-', 'event-')), 'reserved_cycle_id')
+        return self._run(cycle_id, 'requested', self.clock())
+
+    def event(self, event_id: str) -> dict:
+        """A producer supplies only a stable ID. All reads come from the reviewed profile."""
+        return self._run('event-' + digest(name(event_id)), 'event', self.clock())
+
+    def _run(self, cycle_id: str, trigger: str, now: dt.datetime) -> dict:
+        began = time.monotonic()
         window = {'start': utc(now - dt.timedelta(seconds=self.config.window_seconds)), 'end': utc(now)}
         with self.journal.lock() as acquired:
             existing = self.journal.get(cycle_id)
@@ -61,6 +70,9 @@ class Observer:
             if not created:
                 return document
             document['config_sha256'] = digest(asdict(self.config))
+            document['trigger'] = trigger
+            if trigger == 'event' or self.config.schema_version == 2:
+                document['recording_only'] = True
             document['retrieval'] = []
             self.journal.save(document)
             if not acquired:
@@ -185,8 +197,13 @@ class Observer:
                 require(value is None or type(value) is int and 0 <= value <= 10000000, 'invalid_model_usage')
                 call['usage'][key] = value
             call['elapsed_seconds'] = round(time.monotonic() - began, 6)
-            answer = model_answer(result['content'], evidence, allowed)
-            answer = redact(answer, (*getattr(self.sources, 'secrets', ()), *getattr(self.model, 'secrets', ())))
+            secrets = (*getattr(self.sources, 'secrets', ()), *getattr(self.model, 'secrets', ()))
+            if self.config.schema_version == 2:
+                answer, detail = facts.resolve(result['content'], evidence, allowed)
+                call['assessment'] = redact(detail, secrets)
+            else:
+                answer = model_answer(result['content'], evidence, allowed)
+            answer = redact(answer, secrets)
             call.update(status='completed', answer=answer)
             self.journal.save(document)
             pending = answer['follow_up']
@@ -215,7 +232,7 @@ class Observer:
             slot = int(now.timestamp()) // self.config.cadence_seconds
             cycle = None
             if slot != last_slot:
-                cycle = self.run(f'scheduled-{self.config.cadence_seconds}-{slot}')
+                cycle = self._run(f'scheduled-{self.config.cadence_seconds}-{slot}', 'scheduled', now)
                 last_slot = slot
             if delivery is not None:
                 result = delivery.tick(cycle=cycle, now=self.clock())

@@ -521,6 +521,76 @@ class ObserverTests(unittest.TestCase):
 
 
 class RealAdapterTests(unittest.TestCase):
+    def test_local_metric_positions_are_optional_and_never_become_evidence(self):
+        from local_observe.ai.client import AiClient, EVIDENCE_HEADER
+        from local_observe.ai.budget import payload_bytes
+
+        calls = []
+
+        class Transport:
+            def request(self, method, path, payload=None):
+                calls.append(payload)
+                return 503, {}
+
+        measured = {'schema_version': 1, 'context_tokens': 8192, 'tools': False, 'json_mode': True,
+                    'streaming': False, 'vision': False, 'parallel': 1, 'quant': 'unknown',
+                    'measured_tok_per_s': 'unknown'}
+        local = {'generate': True, 'remote': False, 'redact': ['secret_keys'], 'label': ''}
+        policy = {'schema_version': 1, 'classes': {k: local for k in ('public', 'internal', 'restricted')}}
+        config = Config((SOURCE,))
+        raw = envelope()
+        raw['rows'] = [dict(raw['rows'][0], value=float(i), labels={f'key{k}': 'x' * 30 for k in range(9)})
+                       for i in range(120)]
+        metric = snapshot(SOURCE, raw, WINDOW, config, NOW)
+        before = encoded(metric)
+
+        def send(items, limit=65536, evidence_limit=65536, error='model_endpoint_status'):
+            calls.clear()
+            client = AiClient(base_url='https://model.example.invalid', api_key='x' * 32, model='example-model',
+                              capability=measured, policy=policy, out_of_lan=False, transport=Transport(),
+                              budget={'max_prompt_bytes': limit, 'max_evidence_bytes': min(limit, evidence_limit)})
+            with self.assertRaisesRegex(ObserverError, error):
+                Model(client=client).complete(items, set(), config, NOW)
+            self.assertEqual(encoded(metric), before)
+            if error != 'model_endpoint_status':
+                self.assertFalse(calls)
+                return
+            # A provider failure must never trigger a second request.
+            self.assertEqual(len(calls), 1)
+            self.assertLessEqual(payload_bytes(calls[0]), limit)
+            prompt, bundle = calls[0]['messages'][0]['content'].split(EVIDENCE_HEADER + '\n', 1)
+            return prompt, json.loads(bundle)
+
+        prompt, refs = send([metric])
+        self.assertIn('Set row_index', prompt)
+        rows = refs[0]['sample']['rows']
+        self.assertEqual([row.pop('i') for row in rows], list(range(120)))
+        self.assertEqual(refs[0]['sample'], metric)
+        for field, value in [('i', 0), ('key0', 'x' * 30), ('value', 0)]:
+            result = answer([metric])
+            result['citations'][0].update(field=field, value=value)
+            with self.assertRaisesRegex(ObserverError, 'forged_citation|unknown_evidence_field'):
+                model_answer(encoded(result), [metric], set())
+
+        # Only the annotation exceeds each bound. Keep the full original window.
+        for kwargs in ({'limit': payload_bytes(calls[0]) - 1}, {'evidence_limit': payload_bytes(refs)}):
+            prompt, plain = send([metric], **kwargs)
+            self.assertNotIn('Set row_index', prompt)
+            self.assertEqual(plain[0]['sample'], metric)
+        send([metric], limit=1024, error='model_evidence_bytes')
+        logs = Source('logs', 'log-records', RESOURCE, initial=False)
+        mixed = [metric, snapshot(logs, envelope(logs), WINDOW, config, NOW)]
+        prompt, plain = send(mixed)
+        self.assertNotIn('Set row_index', prompt)
+        self.assertEqual([ref['sample'] for ref in plain], mixed)
+        for empty in ([], None):
+            sample = {key: value for key, value in metric.items() if key != 'rows'}
+            if empty is not None:
+                sample['rows'] = empty
+            prompt, plain = send([sample])
+            self.assertNotIn('Set row_index', prompt)
+            self.assertEqual(plain[0]['sample'], sample)
+
     def test_real_ai_client_policy_budget_request_and_observer_schema(self):
         from local_observe.ai.client import AiClient, EVIDENCE_HEADER
         class Transport:
@@ -555,6 +625,7 @@ class RealAdapterTests(unittest.TestCase):
         self.assertEqual(model_answer(remote_result['content'], public_evidence, set())['decision'], 'watch')
         self.assertNotIn('<withheld:free-text>', encoded(transport.calls[-1]))
         self.assertIn('response_contract', encoded(transport.calls[-1]))
+        self.assertNotIn('Set row_index', encoded(transport.calls[-1]))
         self.assertIn(public_evidence[0]['evidence_id'], encoded(transport.calls[-1]))
         with self.assertRaises(ValueError):
             Model(client=remote).complete(public_evidence, set(), replace(public_config, data_class='restricted'), NOW)

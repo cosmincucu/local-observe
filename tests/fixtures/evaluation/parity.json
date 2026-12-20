@@ -1,0 +1,307 @@
+{
+  "schema_version": 1,
+  "repeats": 3,
+  "cases": [
+    {
+      "name": "precision-and-volume-boundaries",
+      "metrics": {
+        "true_positives": 7,
+        "false_positives": 3,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1",
+          "i2",
+          "i3",
+          "i4",
+          "i5",
+          "i6",
+          "i7"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 120,
+      "expected": "measured-pass"
+    },
+    {
+      "name": "volume-equality",
+      "metrics": {
+        "true_positives": 2,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1",
+          "i2"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "measured-pass"
+    },
+    {
+      "name": "no-positive-findings",
+      "metrics": {
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 1,
+        "unlabelled_findings": 0,
+        "matched": [],
+        "baseline_matched": [],
+        "novel_classes": [],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "fail"
+    },
+    {
+      "name": "precision-below-product-floor",
+      "metrics": {
+        "true_positives": 3,
+        "false_positives": 2,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1",
+          "i2",
+          "i3"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 48,
+      "expected": "fail"
+    },
+    {
+      "name": "estate-precision-equality",
+      "metrics": {
+        "true_positives": 1,
+        "false_positives": 1,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "fail"
+    },
+    {
+      "name": "volume-above-product-ceiling",
+      "metrics": {
+        "true_positives": 2,
+        "false_positives": 1,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1",
+          "i2"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "fail"
+    },
+    {
+      "name": "flip-ceiling-equality",
+      "metrics": {
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0.1,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "fail"
+    },
+    {
+      "name": "flip-below-ceiling",
+      "metrics": {
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0.05,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "measured-pass"
+    },
+    {
+      "name": "undefined-flip-rate",
+      "metrics": {
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": null,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "fail"
+    },
+    {
+      "name": "class-caught-by-threshold-baselines",
+      "metrics": {
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1"
+        ],
+        "baseline_matched": [
+          "i1"
+        ],
+        "novel_classes": [],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "fail"
+    },
+    {
+      "name": "missing-independent-labels",
+      "metrics": {
+        "true_positives": 2,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "unlabelled_findings": 1,
+        "matched": [
+          "i1",
+          "i2"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "fail"
+    },
+    {
+      "name": "incomplete-coverage",
+      "metrics": {
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0,
+        "coverage_complete": false,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "fail"
+    },
+    {
+      "name": "mixed-runtime-identity",
+      "metrics": {
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": false
+      },
+      "duration_hours": 24,
+      "expected": "fail"
+    },
+    {
+      "name": "malformed-counts",
+      "metrics": {
+        "true_positives": 2,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "unlabelled_findings": 0,
+        "matched": [
+          "i1"
+        ],
+        "baseline_matched": [],
+        "novel_classes": [
+          "security"
+        ],
+        "flip_rate": 0,
+        "coverage_complete": true,
+        "identity_stable": true
+      },
+      "duration_hours": 24,
+      "expected": "refused"
+    }
+  ]
+}

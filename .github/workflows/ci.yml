@@ -74,6 +74,31 @@ jobs:
           path: coverage.xml
           if-no-files-found: warn
 
+  console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Console tests against the image's locked dependencies
+        run: |
+          python -m venv /tmp/lo-console
+          /tmp/lo-console/bin/python -m pip install --require-hashes -r components/control/console/requirements.lock
+          /tmp/lo-console/bin/python -m pip install -r tests/console/requirements.txt
+          /tmp/lo-console/bin/python -B -m coverage run --rcfile=tests/console/coveragerc -m pytest -q -p no:cacheprovider tests/console
+          /tmp/lo-console/bin/python -B -m coverage report --rcfile=tests/console/coveragerc --precision=2 --fail-under=75
+      - name: Console page scripts in a stub browser
+        run: |
+          node tests/console/browser/smoke.mjs
+          node tests/console/browser/chat-smoke.mjs
+          node tests/console/browser/inbox-smoke.mjs
+          node tests/console/browser/settings-smoke.mjs
+
   approval-browser:
     # Pinned: ubuntu-latest became Ubuntu 26.04, where the pinned Playwright cannot install
     # Chromium. Move this together with scripts/requirements-browser.txt.

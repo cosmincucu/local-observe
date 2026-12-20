@@ -19,8 +19,8 @@ from . import guided_files as files
 from .operator_setup import SetupError, checked_url
 
 
-def _object(value, keys):
-    if not isinstance(value, dict) or set(value) != set(keys):
+def _object(value, keys, optional=()):
+    if not isinstance(value, dict) or not set(keys) <= set(value) <= set(keys) | set(optional):
         raise StateError('Invalid guided setup fields')
 
 
@@ -31,39 +31,60 @@ def _secret_ref(value):
 
 def profile(value):
     """Strict versioned input. Nested unknown fields, inline secrets and hooks are refused."""
-    _object(value, ('schema_version', 'name', 'telemetry', 'model', 'channel', 'interval_seconds'))
-    if (type(value['schema_version']) is not int or value['schema_version'] != 1
+    fields = ('schema_version', 'name', 'telemetry', 'model', 'channel', 'interval_seconds')
+    if isinstance(value, dict) and value.get('schema_version') == 2:
+        _object(value, (*fields, 'selection', 'privacy', 'outcomes'))
+        from .guided_experience import validate_selection
+        validate_selection(value)
+    else:
+        # One documented opt-in beyond the version 1 fields; every other addition stays refused.
+        _object(value, fields, ('fact_references',))
+    if (type(value['schema_version']) is not int or value['schema_version'] not in (1, 2)
             or not isinstance(value['name'], str)
             or not re.fullmatch(r'[a-z][a-z0-9_-]{0,63}', value['name'])
             or type(value['interval_seconds']) is not int or not 60 <= value['interval_seconds'] <= 86400):
         raise StateError('Invalid guided setup profile')
-    for key in ('telemetry', 'model'):
-        _object(value[key], ('url', 'token_file', 'resource_id', 'metric_name') if key == 'telemetry'
-                else ('url', 'token_file', 'model', 'local', 'capability'))
-        if not isinstance(value[key]['url'], str) or len(value[key]['url']) > 2048:
+    telemetry = value['telemetry']
+    _object(telemetry, ('url', 'token_file', 'resource_id', 'metric_name'))
+    if not isinstance(telemetry['url'], str) or len(telemetry['url']) > 2048:
+        raise StateError('Invalid bounded setup endpoint')
+    try:
+        checked_url(telemetry['url'])
+    except SetupError:
+        raise StateError('Setup endpoints require HTTPS without credentials or query parameters') from None
+    if urlsplit(telemetry['url']).path not in ('', '/'):
+        raise StateError('Setup endpoints must be HTTPS origins without an API path')
+    _secret_ref(telemetry['token_file'])
+    identifier(telemetry['resource_id'])
+    if (not isinstance(telemetry['metric_name'], str)
+            or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,79}', telemetry['metric_name'])):
+        raise StateError('Invalid setup metric name')
+    # A monitoring-only profile has no model block at all. `None` is explicit and is
+    # never treated as a default endpoint: an absent model is a choice this setup can
+    # make, and it must not silently gain a model at render time.
+    model = value['model']
+    if model is not None:
+        _object(model, ('url', 'token_file', 'model', 'local', 'capability'))
+        if not isinstance(model['url'], str) or len(model['url']) > 2048:
             raise StateError('Invalid bounded setup endpoint')
         try:
-            checked_url(value[key]['url'])
+            checked_url(model['url'])
         except SetupError:
             raise StateError('Setup endpoints require HTTPS without credentials or query parameters') from None
-        if urlsplit(value[key]['url']).path not in ('', '/'):
+        if urlsplit(model['url']).path not in ('', '/'):
             raise StateError('Setup endpoints must be HTTPS origins without an API path')
-        _secret_ref(value[key]['token_file'])
-    label(value['model']['model'])
-    identifier(value['telemetry']['resource_id'])
-    if (not isinstance(value['telemetry']['metric_name'], str)
-            or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,79}', value['telemetry']['metric_name'])):
-        raise StateError('Invalid setup metric name')
-    if value['model']['local'] is not True:
-        raise StateError('Guided setup requires an explicitly local model endpoint')
-    from local_observe.ai.capability import CapabilityError, validate
-    capability = value['model']['capability']
-    if not isinstance(capability, dict) or type(capability.get('schema_version')) is not int:
-        raise StateError('Invalid measured model capability')
-    try:
-        validate(capability)
-    except (CapabilityError, TypeError):
-        raise StateError('Invalid measured model capability') from None
+        _secret_ref(model['token_file'])
+        label(model['model'])
+        if model['local'] is not True:
+            raise StateError('Guided setup requires an explicitly local model endpoint')
+        from local_observe.ai.capability import CapabilityError, validate
+        capability = model['capability']
+        if not isinstance(capability, dict) or type(capability.get('schema_version')) is not int:
+            raise StateError('Invalid measured model capability')
+        try:
+            validate(capability)
+        except (CapabilityError, TypeError):
+            raise StateError('Invalid measured model capability') from None
     channel = value['channel']
     if not isinstance(channel, dict) or not isinstance(channel.get('type'), str):
         raise StateError('Invalid setup channel')
@@ -75,18 +96,38 @@ def profile(value):
         _secret_ref(channel['destination_file'])
     else:
         raise StateError('Invalid setup channel')
+    # Opt-in only, and only for the shape this profile already renders: local fact
+    # references over one metric, one call and the recording channel. An absent flag
+    # keeps version 1 exactly as before; `None`, text, numbers and lists are refused.
+    references = value.get('fact_references', False)
+    if type(references) is not bool:
+        raise StateError('Invalid fact reference selection')
+    if references:
+        if model is None:
+            raise StateError('Fact references require a local model endpoint')
+        if channel['type'] != 'recording':
+            raise StateError('Fact references require the recording channel')
     return json.loads(canonical(value))
 
 
 def observer_inputs(value):
     """Runnable observer Config over the existing store facade, in recording mode."""
     value = profile(value)
-    return {'schema_version': 1, 'sources': [{'id': 'telemetry-metric', 'adapter': 'store',
+    references = value.get('fact_references', False)
+    inputs = {'schema_version': 2 if references else 1, 'sources': [{'id': 'telemetry-metric', 'adapter': 'store',
             'query_type': 'metric-threshold', 'resource_id': value['telemetry']['resource_id'],
-            'metric_name': value['telemetry']['metric_name'], 'initial': True, 'data_class': 'internal'}],
+            'metric_name': value['telemetry']['metric_name'], 'initial': True,
+            'data_class': value.get('privacy', 'internal')}],
             'cadence_seconds': value['interval_seconds'], 'window_seconds': value['interval_seconds'],
-            'max_sources': 1, 'max_model_calls': 1, 'max_cycle_seconds': 120, 'max_result_bytes': 65536,
-            'max_rows': 200, 'max_age_seconds': 900, 'data_class': 'internal', 'mode': 'recording'}
+            'max_sources': 1, 'max_model_calls': 1 if value['model'] is not None else 0,
+            'max_cycle_seconds': 120, 'max_result_bytes': 65536,
+            'max_rows': 200, 'max_age_seconds': 900,
+            'data_class': value.get('privacy', 'internal'), 'mode': 'recording'}
+    if references:
+        # One initial source leaves no allowed follow-up ID, and no retained examples
+        # means no retrieval: the opt-in investigates one metric with one model call.
+        inputs['retrieval_examples'] = 0
+    return inputs
 
 
 def render(value, destination):
@@ -95,16 +136,24 @@ def render(value, destination):
         'generate': name != 'restricted', 'remote': False, 'redact': ['secret_keys'],
         'label': 'Local observation'} for name in ('public', 'internal', 'restricted')}}
     environment = {'LO_CLICKHOUSE_URL': value['telemetry']['url'],
-                   'LO_CLICKHOUSE_READ_PASSWORD_FILE': value['telemetry']['token_file'],
-                   'LO_AI_BASE_URL': value['model']['url'], 'LO_AI_MODEL': value['model']['model'],
-                   'LO_AI_API_KEY_FILE': value['model']['token_file'], 'LO_AI_OUT_OF_LAN': '0',
-                   'LO_AI_CAPTURE': '0', 'LO_AI_POLICY': str(Path(destination) / 'ai-policy.json'),
-                   'LO_AI_CAPABILITY': str(Path(destination) / 'ai-capability.json')}
+                   'LO_CLICKHOUSE_READ_PASSWORD_FILE': value['telemetry']['token_file']}
     artifacts = {'profile.json': value, 'observer.json': observer_inputs(value),
-                 'observer-environment.json': environment, 'ai-policy.json': policy,
-                 'ai-capability.json': value['model']['capability'],
+                 'observer-environment.json': environment,
                  'channel.json': {'schema_version': 1, 'mode': 'recording',
                                   'requested_channel': value['channel'], 'model_delivery_enabled': False}}
+    if 'selection' in value:
+        artifacts['investigations.json'] = value['selection']
+    if value['model'] is not None:
+        # Model-supplied artifacts exist only when the profile names a model. A
+        # monitoring-only setup must not write a policy or a capability it cannot use.
+        environment.update({'LO_AI_BASE_URL': value['model']['url'],
+                            'LO_AI_MODEL': value['model']['model'],
+                            'LO_AI_API_KEY_FILE': value['model']['token_file'],
+                            'LO_AI_OUT_OF_LAN': '0', 'LO_AI_CAPTURE': '0',
+                            'LO_AI_POLICY': str(Path(destination) / 'ai-policy.json'),
+                            'LO_AI_CAPABILITY': str(Path(destination) / 'ai-capability.json')})
+        artifacts['ai-policy.json'] = policy
+        artifacts['ai-capability.json'] = value['model']['capability']
     return {name: (canonical(document) + '\n').encode('utf-8') for name, document in artifacts.items()}
 
 
@@ -116,13 +165,14 @@ class GuidedSetup:
     No public method accepts a caller-supplied plan, hash manifest or filesystem path.
     """
 
-    def __init__(self, store, root, runner):
+    def __init__(self, store, root, runner, *, check_reader=None):
         from local_observe.platform.runner_handoff import protected_state
         protected_state(store)
         self.store, self.root, self.runner = store, Path(root), label(runner)
         with files.directory(self.root) as fd:
             files.protected(fd)
         self.source = self._source()
+        self.check_reader = check_reader
 
     def _source(self):
         # Pin the rendering/validation engine too: code drift requires a new review.
@@ -150,6 +200,26 @@ class GuidedSetup:
                                 'sha256': files.sha(data), 'mode': '0600'}
                                for name, data in sorted(artifacts.items())],
                 'directory_mode': '0700', 'runner': self.runner}
+
+    def preview(self, value):
+        """Return the exact plan this profile would prepare, without a write or a decision.
+
+        The value is the same versioned profile `prepare` accepts, so a preview cannot
+        promise a configuration that approval would refuse. It reads the current source
+        digest and destination identity exactly as `prepare` does; callers that only
+        need a diff may use it without holding a proposer credential, and it grants no
+        authority to apply anything.
+        """
+        return self._plan(value)
+
+    def review(self, plan_id, actor):
+        """Read one prepared plan, refusing a plan whose inputs have since drifted."""
+        require(actor, 'reader', 'human', 'proposer', 'executor')
+        with self.store.transaction() as db:
+            row, plan = self._row(db, plan_id)
+            return {'schema_version': 1, 'plan_id': plan_id, 'status': row['status'],
+                    'runner': plan['runner'], 'destination': plan['destination'],
+                    'operations': plan['operations'], 'source': plan['source']}
 
     def prepare(self, value, actor, *, now=None):
         require(actor, 'human', 'proposer')
@@ -271,6 +341,14 @@ class GuidedSetup:
             return self._request(path, body, actor)
 
     def _request(self, path, body, actor):
+        if path == '/v1/setup/guide':
+            require(actor, 'human', 'proposer')
+            _object(body, ('answers',))
+            from .guided_experience import draft
+            try:
+                return {'guide': draft(body['answers'], setup=self)}
+            except (ValueError, TypeError, KeyError):
+                raise StateError('Invalid guided answers or unavailable package catalogue') from None
         if path == '/v1/setup/plan':
             _object(body, ('profile',))
             return self.prepare(body['profile'], actor)
@@ -282,6 +360,19 @@ class GuidedSetup:
             return self.enqueue(body['plan_id'], actor)
         if path == '/v1/setup/apply':
             return self.apply(body['plan_id'], actor)
+        if path == '/v1/setup/checks':
+            from .guided_experience import first_check, load
+            plan_id = body['plan_id']
+            self.verify(plan_id, actor)
+            with self.store.transaction() as db:
+                _, plan = self._row(db, plan_id)
+            selection = plan['profile'].get('selection', {'schema_version': 1, 'packages': []})
+            try:
+                chosen = load(selection)
+                checks = self.check_reader(plan_id) if self.check_reader else {}
+                return {'checks': first_check(chosen, checks)}
+            except (ValueError, LookupError, OSError):
+                raise StateError('First check unavailable') from None
         if path == '/v1/setup/verify':
             return self.verify(body['plan_id'], actor)
         raise StateError('Unknown guided setup operation')

@@ -27,6 +27,22 @@ python -m pip install --require-hashes -r components/control/sigma/compiler.lock
 python -B tests/tiers.py --start-dir tests/compiler --json tier-report-compiler.json
 ```
 
+The console has its own tier, because its tests are pytest functions that load the shipped files
+of `local_observe/console/` and need the console image's locked dependencies. Use a separate
+environment; Node 24 runs the page scripts against a stub browser:
+
+```sh
+python -m pip install --require-hashes -r components/control/console/requirements.lock
+python -m pip install -r tests/console/requirements.txt
+python -B -m pytest -q -p no:cacheprovider tests/console
+node tests/console/browser/smoke.mjs && node tests/console/browser/chat-smoke.mjs
+node tests/console/browser/inbox-smoke.mjs && node tests/console/browser/settings-smoke.mjs
+```
+
+`tests/console/test_acceptance.py` runs the console, the relay and the fixture harness together
+over loopback with no model. The console is measured by `tests/console/coveragerc` and is not
+counted in the base tier's coverage floor.
+
 The CI configuration runs the base tier once under coverage, the optional MCP subgroup and the
 compiler tier. Tier reports distinguish failures, collection errors and platform or dependency
 skips. A skip is not acceptance. Empty collection fails. A separate browser job requires the

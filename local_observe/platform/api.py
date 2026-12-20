@@ -352,7 +352,7 @@ def create_app(store: Store, credentials: list[dict[str, str]],
                intake_rules: Mapping[str, Any] | None = None, *,
                runner_handoff: Any | None = None,
                guided_setup: Any | None = None,
-               observer_review: Path | str | None = None) -> Callable[..., Awaitable[None]]:
+               observer_review: Path | str | None = None, review_context=None) -> Callable[..., Awaitable[None]]:
     validate_credentials(credentials)
     runner_ids = set(runner_handoff.runners) if runner_handoff is not None else set()
     if guided_setup is not None:
@@ -417,7 +417,8 @@ def create_app(store: Store, credentials: list[dict[str, str]],
     review_api = None
     if observer_review is not None:
         from .observer_review import ObserverReview
-        review_api = ObserverReview(observer_review)
+        review_api = ObserverReview(observer_review, context=review_context, index_path=index_path,
+                                    display_config=display_config)
 
     def note_delivery_failure() -> int:
         """Count one failed delivery-loop iteration, stamp when it happened, return the tally."""

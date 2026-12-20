@@ -394,7 +394,7 @@ class TransportTests(GuardTestCase):
         model = self.model(matching(), refused_by_transport(), matching(),
                            FakeResponse(completion_body(), [(DEPLOYMENT_HEADER, 'backend-b')]))
         self.assertEqual(self.call(model)['status'], 'ok')
-        self.expect(model, 'model_endpoint_unavailable')
+        self.expect(model, 'model_endpoint_timeout')
         self.assertEqual(self.call(model)['status'], 'ok', 'the timed-out call is not certified by the earlier match')
         self.expect(model, 'model_deployment_mismatch')
         self.assertEqual(len(model.client.transport.transport.opener.requests), 4)

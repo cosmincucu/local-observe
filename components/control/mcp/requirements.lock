@@ -3,7 +3,7 @@
 #
 #   uv pip compile components/control/mcp/requirements.in #       --python-version 3.12 --python-platform x86_64-unknown-linux-gnu #       --only-binary :all: --generate-hashes #       --output-file components/control/mcp/requirements.lock
 #
-# uv, and not the `pip download` line docs/BUILD.md carries for the other locks: mcp 1.29.1 declares
+# uv, and not the `pip download` line docs/BUILD.md carries for the other locks: mcp 1.30.0 declares
 # `pywin32; sys_platform == "win32"`, and pip evaluates a requirement's marker against the interpreter
 # it is RUNNING on rather than the --platform it was given, so the command in BUILD.md cannot resolve
 # this closure on a Windows host (it asks PyPI for pywin32 and refuses). uv evaluates markers against
@@ -18,10 +18,8 @@
 # PyYAML), each x86_64 linux wheel is listed, because pip picks one by tag priority and a single hash
 # that names the wrong variant fails the build rather than installing anything.
 #
-# Read on 2026-09-10: all 35 hashes below were recomputed by downloading each named file from
-# files.pythonhosted.org and hashing the bytes, and every one equalled PyPI's own declared sha256 for
-# that filename. No install was performed and no image built from this lock here; the check that
-# `pip install --require-hashes -r` succeeds on linux/amd64 is row 1 of conformance.md and is unrun.
+# On 2026-12-20 the MCP, PyJWT and certifi pins and wheel hashes were updated.
+# Recomputed all 35 hashes below from the published wheels and checked an install using --require-hashes.
 # The 10 packages this lock shares with components/control/platform/requirements.lock agree with it on
 # both version and digest, so the two images install identical copies of the interpreter's common set.
 # Do not hand-edit; see docs/BUILD.md.
@@ -31,8 +29,8 @@ anyio==4.15.1 \
     --hash=sha256:6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101
 attrs==26.1.0 \
     --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309
-certifi==2026.7.22 \
-    --hash=sha256:62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775
+certifi==2026.10.23 \
+    --hash=sha256:e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1
 cffi==2.1.1 \
     --hash=sha256:c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf
 click==8.5.0 \
@@ -58,8 +56,8 @@ jsonschema==4.26.0 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
 jsonschema-specifications==2025.9.1 \
     --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe
-mcp==1.29.1 \
-    --hash=sha256:b6310eeb59153300c4ab8b9aec4c52f4819a2d6a8e429eb43d908bed7c783648
+mcp==1.30.0 \
+    --hash=sha256:666edb5009503e1047c9d60346a756f94b261f05cc2625f23d41c728ffc484d0
 pycparser==3.0 \
     --hash=sha256:b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992
 pydantic==2.13.5 \
@@ -68,8 +66,8 @@ pydantic-core==2.46.5 \
     --hash=sha256:0fc5be0abd4a407e200d844b404e33639a554e7bd0d448e7b9ae181be4789ac2
 pydantic-settings==2.15.0 \
     --hash=sha256:0ba092c291c94baceb5eff768aa0d56400a457585bc0175925a5a5510303da42
-pyjwt==2.13.0 \
-    --hash=sha256:66adcc2aff09b3f1bbd95fc1e1577df8ac8723c978552fd43304c8a290ac5728
+pyjwt==2.15.1 \
+    --hash=sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193
 python-dotenv==1.2.3 \
     --hash=sha256:904552145e8bfed22162c09dab1c2b9b54fefa7b23ba780f4f26ca0316b0f0d9
 python-multipart==0.0.32 \

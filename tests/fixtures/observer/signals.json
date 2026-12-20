@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "policy": {
+    "source": "gateway",
+    "resource_id": "00000000-0000-4000-8000-000000000001",
+    "question": "package",
+    "host": "agent",
+    "trust": "collector",
+    "expected": {
+      "package": "store",
+      "version": "1"
+    }
+  },
+  "passes": [
+    {
+      "case": "initial",
+      "sequence": 1,
+      "at": "2026-01-01T11:30:00Z",
+      "values": {
+        "package": "store",
+        "version": "1"
+      }
+    },
+    {
+      "case": "unchanged",
+      "sequence": 2,
+      "at": "2026-01-01T11:40:00Z",
+      "values": {
+        "package": "store",
+        "version": "1"
+      }
+    },
+    {
+      "case": "positive",
+      "sequence": 3,
+      "at": "2026-01-01T11:55:00Z",
+      "values": {
+        "package": "store",
+        "version": "2"
+      }
+    },
+    {
+      "case": "uncertain",
+      "sequence": 4,
+      "at": "2026-01-01T11:59:00Z",
+      "values": {
+        "package": "store"
+      }
+    }
+  ],
+  "missing_source": "offline",
+  "context": [
+    {
+      "resource_id": "00000000-0000-4000-8000-000000000001",
+      "kind": "backup",
+      "plane": "observed",
+      "at": "2026-01-01T11:51:00Z",
+      "ref": "backup-1"
+    },
+    {
+      "resource_id": "00000000-0000-4000-8000-000000000001",
+      "kind": "maintenance",
+      "plane": "declared",
+      "at": "2026-01-01T11:51:00Z",
+      "ref": "maintenance-1"
+    },
+    {
+      "resource_id": "00000000-0000-4000-8000-000000000001",
+      "kind": "workload",
+      "plane": "observed",
+      "at": "2026-01-01T11:51:00Z",
+      "ref": "workload-1"
+    },
+    {
+      "resource_id": "00000000-0000-4000-8000-000000000001",
+      "kind": "guide",
+      "plane": "corrected",
+      "at": "2026-01-01T11:51:00Z",
+      "ref": "guide-1"
+    },
+    {
+      "resource_id": "00000000-0000-4000-8000-000000000001",
+      "kind": "schedule",
+      "plane": "declared",
+      "at": "2026-01-01T11:51:00Z",
+      "ref": "schedule-1"
+    },
+    {
+      "resource_id": "00000000-0000-4000-8000-000000000001",
+      "kind": "change",
+      "plane": "declared",
+      "at": "2026-01-01T11:51:00Z",
+      "ref": "change-1"
+    }
+  ],
+  "probes": [
+    {
+      "resource_id": "00000000-0000-4000-8000-000000000001",
+      "vantage": "east",
+      "available": false,
+      "latency_ms": null,
+      "at": "2026-01-01T11:55:00Z"
+    },
+    {
+      "resource_id": "00000000-0000-4000-8000-000000000001",
+      "vantage": "west",
+      "available": true,
+      "latency_ms": 20,
+      "at": "2026-01-01T11:55:00Z"
+    }
+  ]
+}

@@ -322,7 +322,7 @@ def _summary(cycle_id: str, document: Any, reviewed: bool, latest_feedback_id: A
 class ObserverReview:
     """The three review routes over one existing observer journal directory."""
 
-    def __init__(self, state: Path | str) -> None:
+    def __init__(self, state: Path | str, *, context=None, index_path=None, display_config=None) -> None:
         """Bind this service to an existing journal, refusing any other configuration.
 
         Raises:
@@ -331,6 +331,9 @@ class ObserverReview:
                 directly is refused exactly as a deployment through the environment is.
         """
         self.state = existing_state(state)
+        self.context = context
+        self.index_path = index_path
+        self.display = display_config or {}
         self._capacity = threading.BoundedSemaphore(4)
         self._jobs: set[asyncio.Future] = set()
         try:
@@ -483,7 +486,8 @@ class ObserverReview:
 
     def _cycle(self, raw_query: bytes) -> dict[str, Any]:
         """Return one retained replay, the digest a review form must echo, and the newest review ID."""
-        cycle_id = _cycle_id(raw_query)
+        expanded = raw_query.endswith(b'&view=review')
+        cycle_id = _cycle_id(raw_query.removesuffix(b'&view=review'))
 
         def work(journal: Any) -> dict[str, Any]:
             cycle = journal.get(cycle_id)
@@ -496,7 +500,32 @@ class ObserverReview:
             for record in feedback:
                 record.setdefault('review_seconds', None)
             replay = {**cycle, 'review': 'reviewed' if feedback else 'unknown', 'feedback': feedback}
-            return {'schema_version': 1, 'cycle_sha256': digest(cycle),
+            extra = {}
+            if expanded:
+                last = journal.db.execute(
+                    'SELECT cycle_id,document FROM feedback ORDER BY rowid DESC LIMIT 1').fetchone()
+                previous = journal.get(last[0]) if last and last[0] != cycle_id else None
+                stamp = strict_json(last[1]).get('recorded_at') if last else None
+                if previous:
+                    from local_observe.observer.contract import instant
+                    if not stamp or not cycle.get('started_at') or instant(cycle['started_at']) <= instant(stamp):
+                        previous = None
+                from .presentation import dependency_info, resource_info
+                context = {'native': self.display.get('native_views'), 'console': self.display.get('console_url')}
+                if self.context:
+                    try:
+                        context.update(self.context(cycle_id) or {})
+                    except (LookupError, OSError, ValueError, sqlite3.Error):
+                        context['missing'] = ['Resource context unavailable']
+                extra['experience'] = experience(cycle, feedback=feedback, context=context,
+                                                 previous=previous, native=context.get('native'))
+                for source in extra['experience']['coverage']['sources']:
+                    resource = source.get('resource_id')
+                    if self.index_path and resource:
+                        source.update(resource_info(self.index_path, resource, self.display))
+                        source.update(dependency_info(self.index_path, resource, self.display))
+                extra['experience']['last_review'] = {'at': stamp, 'cycle_id': last[0]} if last else None
+            return {**extra, 'schema_version': 1, 'cycle_sha256': digest(cycle),
                     'reviewable': cycle['status'] in REVIEWABLE,
                     'latest_feedback_id': feedback[-1]['feedback_id'] if feedback else None,
                     'feedback_total': total, 'feedback_truncated': total > len(feedback),
@@ -596,3 +625,368 @@ def _object(raw: bytes) -> dict[str, Any]:
     if not isinstance(document, dict):
         raise _Refusal(400, {'error': 'invalid_request', 'detail': 'invalid_object'})
     return document
+
+
+# Optional read projection. No writes or notifications.
+EXPERIENCE_SCHEMA = 1
+#: Outcome words, in precedence order. `failed`, `partial` and `running` describe the
+#: cycle before its decision: a partial quiet run is a gap, not a quiet hour.
+OUTCOMES = ('failed', 'partial', 'running', 'missing', 'finding', 'watch', 'quiet')
+#: The only URL shape a native view may carry. A telephone number, a `javascript:` URL or
+#: a relative guess is not a view, and an unvalidated link is how a retained string
+#: becomes navigation.
+_NATIVE_URL = re.compile(r'\Ahttps://[A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?(?:/[^\s<>"\']*)?\Z')
+
+
+def _findings(cycle: dict[str, Any]) -> list[dict[str, Any]]:
+    answer = cycle.get('answer')
+    if not isinstance(answer, dict):
+        return []
+    found = answer.get('findings')
+    return found if isinstance(found, list) else []
+
+
+def outcome(cycle: dict[str, Any]) -> dict[str, Any]:
+    """Classify one retained cycle as quiet, watch, finding, partial, failed or missing.
+
+    The classification is a statement about this record only. It never upgrades a model
+    hypothesis to a fact and never turns absent evidence into a quiet hour.
+    """
+    status = cycle.get('status')
+    coverage = cycle.get('coverage')
+    decision = cycle.get('decision')
+    evidence = cycle.get('evidence') if isinstance(cycle.get('evidence'), list) else []
+    findings = _findings(cycle)
+    if status == 'failed' or coverage == 'failed':
+        name, reason = 'failed', 'The cycle failed or its coverage failed; no verdict was retained.'
+    elif status == 'partial' or coverage == 'partial':
+        name, reason = 'partial', 'Part of the investigation completed; the missing part stays a gap.'
+    elif status == 'running':
+        name, reason = 'running', 'The cycle is still running; nothing is concluded yet.'
+    elif status != 'completed' or coverage != 'complete' or not evidence:
+        name, reason = 'missing', 'No usable evidence was retained, so a quiet result is unavailable.'
+    elif decision == 'tell' or findings:
+        name, reason = 'finding', 'The observer recorded a finding; the explanation remains unverified.'
+    elif decision == 'watch':
+        name, reason = 'watch', 'The observer asked for another look rather than reporting a finding.'
+    elif decision == 'quiet':
+        name, reason = 'quiet', 'This window was quiet. That is not proof the system is healthy.'
+    else:
+        name, reason = 'missing', 'No decision and no complete evidence were retained.'
+    return {'outcome': name, 'reason': reason,
+            'decision': decision, 'status': status, 'coverage': coverage,
+            'findings': len(findings)}
+
+
+def stable_link(cycle_id: str) -> dict[str, str]:
+    """The one browser link and the one API link for a retained cycle.
+
+    Both are derived from the journal identifier alone, so a link that worked on a
+    desktop opens the same record after signing in on a phone.
+    """
+    _identifier(cycle_id)
+    return {'web': '/#investigation=' + cycle_id,
+            'api': CYCLE_ROUTE + '?cycle_id=' + cycle_id}
+
+
+def _rows(item: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = item.get('rows')
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def _number(value: Any) -> float | None:
+    import math
+    if type(value) in (int, float) and math.isfinite(value):
+        return value
+    return None
+
+
+def changes(cycle: dict[str, Any], feedback: list[dict[str, Any]] | None = None,
+            previous: dict[str, Any] | None = None) -> dict[str, Any]:
+    """What moved inside this window, and what moved since the last reviewed cycle.
+
+    A numeric source contributes its first and last value in time order; a log source
+    contributes a row count, never a value it does not have.
+    """
+    from local_observe.observer.contract import encoded, instant
+
+    def difference(a, b):
+        import math
+        delta = a - b
+        return round(delta, 6) if math.isfinite(delta) else None
+
+    def series(document):
+        for item in (document or {}).get('evidence', []):
+            if not isinstance(item, dict):
+                continue
+            groups = {}
+            for row in _rows(item):
+                number = _number(row.get('value'))
+                if number is not None:
+                    groups.setdefault(encoded(row.get('labels')), []).append((row.get('timestamp'), number))
+            for labels, samples in (groups or {None: []}).items():
+                key = (item.get('resource_id'), item.get('source'), item.get('metric_name'), labels)
+                try:
+                    ordered = sorted((instant(stamp), value) for stamp, value in samples)
+                except (ObserverError, TypeError, ValueError):
+                    ordered = []
+                if len({pair[0] for pair in ordered}) != len(ordered):
+                    ordered = []
+                yield key, ordered, len(samples) if samples else len(_rows(item))
+
+    before = {key: points[-1] for key, points, _ in series(previous) if points}
+    rows = []
+    for key, points, count in series(cycle):
+        first = points[0][1] if points else None
+        last = points[-1][1] if points else None
+        prior = before.get(key)
+        baseline = prior[1] if prior and points and prior[0] < points[0][0] else None
+        rows.append({'resource_id': key[0], 'source': key[1], 'metric': key[2], 'labels': key[3],
+                     'rows': count, 'first': first, 'last': last,
+                     'delta': difference(last, first) if len(points) > 1 else None,
+                     'previous': baseline,
+                     'since_previous': difference(last, baseline) if baseline is not None else None})
+    return {'basis': 'since the previous cycle' if previous else 'within this window',
+            'since': (previous or {}).get('ended_at'), 'changes': rows}
+
+
+def facts(cycle: dict[str, Any]) -> dict[str, Any]:
+    """Cited facts, contrary facts and the unverified hypothesis, resolved exactly.
+
+    A schema-2 assessment carries application-resolved facts and conflict IDs. A schema-1
+    answer carries citations, which are resolved against the retained rows here. Neither
+    path invents a row: a citation that does not resolve is omitted from `cited` and named
+    in `unresolved`.
+    """
+    evidence = {item.get('evidence_id'): item for item in (cycle.get('evidence') or [])
+                if isinstance(item, dict)}
+    calls = cycle.get('model_calls') if isinstance(cycle.get('model_calls'), list) else []
+    assessment = None
+    for call in reversed(calls):
+        if isinstance(call, dict) and isinstance(call.get('assessment'), dict):
+            assessment = call['assessment']
+            break
+    answer = cycle.get('answer') if isinstance(cycle.get('answer'), dict) else {}
+    cited: list[dict[str, Any]] = []
+    unresolved: list[str] = []
+    contrary: set[str] = set()
+    if assessment is not None:
+        contrary = {item for item in assessment.get('conflicts', []) if isinstance(item, str)}
+        for fact in assessment.get('facts') or []:
+            if not isinstance(fact, dict):
+                continue
+            cited.append({'fact_id': fact.get('fact_id'), 'source': fact.get('source'),
+                          'resource_id': fact.get('resource_id'), 'evidence_id': fact.get('evidence_id'),
+                          'row_index': fact.get('row_index'), 'field': fact.get('field'),
+                          'value': fact.get('value'), 'calculation': fact.get('calculation'),
+                          'timestamp': _row_value(evidence, fact, 'timestamp'),
+                          'contrary': fact.get('fact_id') in contrary})
+        hypothesis = assessment.get('hypothesis')
+    else:
+        hypothesis = None
+        for citation in answer.get('citations') or []:
+            if not isinstance(citation, dict):
+                continue
+            item = evidence.get(citation.get('evidence_id'))
+            stamp = _row_value(evidence, citation, 'timestamp')
+            if (item is None or stamp is None
+                    or _row_value(evidence, citation, citation.get('field')) != citation.get('value')):
+                unresolved.append(str(citation.get('evidence_id')))
+                continue
+            cited.append({'fact_id': None, 'source': item.get('source'),
+                          'resource_id': item.get('resource_id'),
+                          'evidence_id': citation.get('evidence_id'),
+                          'row_index': citation.get('row_index'), 'field': citation.get('field'),
+                          'value': citation.get('value'), 'calculation': 'identity',
+                          'timestamp': stamp, 'contrary': False})
+    if not isinstance(hypothesis, str):
+        hypothesis = answer.get('rationale') if isinstance(answer.get('rationale'), str) else None
+    return {'cited': cited, 'unresolved': sorted(set(unresolved)),
+            'contrary': [item for item in cited if item['contrary']],
+            'hypothesis': hypothesis, 'hypothesis_verified': False}
+
+
+def _row_value(evidence: dict[str, dict[str, Any]], citation: dict[str, Any], field: str) -> Any:
+    item = evidence.get(citation.get('evidence_id'))
+    index = citation.get('row_index')
+    if item is None or type(index) is not int:
+        return None
+    rows = _rows(item)
+    if not 0 <= index < len(rows):
+        return None
+    return rows[index].get(field)
+
+
+def _scope_resources(cycle: dict[str, Any]) -> list[str]:
+    """The resources this record measured or cited, in first-seen order.
+
+    This is the scope a trusted change must belong to before it can describe what moved: a
+    change to an unrelated resource is not this cycle's missing input.
+    """
+    resources = []
+    for item in cycle.get('evidence') or []:
+        if isinstance(item, dict) and isinstance(item.get('resource_id'), str):
+            resources.append(item['resource_id'])
+    for fact in facts(cycle)['cited']:
+        if isinstance(fact.get('resource_id'), str):
+            resources.append(fact['resource_id'])
+    return list(dict.fromkeys(resources))
+
+
+def topology(cycle: dict[str, Any], context: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The declared one-hop graph around this cycle, and the impact it implies.
+
+    Only `context.dependencies` entries of kind `declared` are drawn. An inference read
+    from a span is not a declaration and is never labelled as one. The affected resource
+    is the one the cycle cited or measured; only callers independently observed as slow count as impact.
+    """
+    context = context if isinstance(context, dict) else {}
+    resources = _scope_resources(cycle)
+    edges = [{'caller': item['caller'], 'uses': item['uses'], 'kind': item['kind']}
+             for item in context.get('dependencies') or []
+             if isinstance(item, dict) and item.get('kind') == 'declared'
+             and isinstance(item.get('caller'), str) and isinstance(item.get('uses'), str)]
+    # The opening subject is the first resource the cycle measured or cited; a caller
+    # log later in the list names a symptom rather than the thing that changed.
+    affected = resources[0] if resources else None
+    impacted = [edge['caller'] for edge in edges if edge['uses'] == affected]
+    return {'nodes': resources, 'edges': edges, 'affected': affected,
+            'impacted': list(dict.fromkeys(item for item in impacted if item in context.get('slow_callers', []))),
+            'declared_only': True}
+
+
+def coverage(cycle: dict[str, Any], context: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Per-source coverage plus the inputs the cycle never had.
+
+    A trusted change row whose coverage is partial (or absent) is a missing input when it
+    belongs to a resource this cycle measured or cited. It keeps `complete` false and names the
+    field so the next check can request it. A change to another resource is ignored: it did not
+    constrain this window.
+    """
+    context = context if isinstance(context, dict) else {}
+    sources = [{'source': item.get('source'), 'resource_id': item.get('resource_id'),
+                'coverage': item.get('coverage'), 'rows': len(_rows(item)),
+                'observed_at': item.get('observed_at')}
+               for item in cycle.get('evidence') or [] if isinstance(item, dict)]
+    missing = [item for item in context.get('missing') or [] if isinstance(item, str)]
+    scope = set(_scope_resources(cycle))
+    from local_observe.inventory.validation import is_secret_key
+    for item in context.get('changes') or []:
+        if (not isinstance(item, dict) or not isinstance(item.get('resource_id'), str)
+                or item['resource_id'] not in scope):
+            continue
+        if item.get('coverage') == 'complete':
+            continue
+        field = item.get('field')
+        if not isinstance(field, str) or not field or is_secret_key(field):
+            continue
+        gap = 'change:' + field
+        if gap not in missing:
+            missing.append(gap)
+    for item in cycle.get('activity', []):
+        if isinstance(item, dict) and item.get('status') in ('skipped', 'failed', 'running', 'partial'):
+            missing.append(str(item.get('source')) + ' (' + str(item.get('error') or item['status']) + ')')
+    incomplete = [item['source'] for item in sources if item.get('coverage') != 'complete']
+    return {'sources': sources, 'missing_inputs': missing,
+            'incomplete_sources': incomplete,
+            'complete': cycle.get('coverage') == 'complete' and bool(sources) and not incomplete and not missing}
+
+
+def native_views(cycle: dict[str, Any], native: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Configured native links for the cycle's resources, with no guessed destination."""
+    native = native if isinstance(native, dict) else {}
+    resources = []
+    for item in cycle.get('evidence') or []:
+        if isinstance(item, dict) and isinstance(item.get('resource_id'), str):
+            resources.append(item['resource_id'])
+    result = []
+    for resource_id in list(dict.fromkeys(resources)):
+        item = native.get(resource_id)
+        if isinstance(item, dict) and isinstance(item.get('url'), str) \
+                and _NATIVE_URL.match(item['url']) and isinstance(item.get('label'), str):
+            result.append({'resource_id': resource_id, 'label': item['label'][:160],
+                           'url': item['url']})
+        else:
+            result.append({'resource_id': resource_id, 'label': 'Native view not configured',
+                           'url': None})
+    return result
+
+
+def next_check(cycle: dict[str, Any], context: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The next useful check: a permitted follow-up source, or the evidence that is missing."""
+    answer = cycle.get('answer') if isinstance(cycle.get('answer'), dict) else {}
+    follow = [item for item in answer.get('follow_up') or [] if isinstance(item, str)]
+    context = context if isinstance(context, dict) else {}
+    missing = coverage(cycle, context)['missing_inputs']
+    evidence = cycle.get('evidence') if isinstance(cycle.get('evidence'), list) else []
+    if follow:
+        text = 'Request the permitted follow-up source(s): ' + ', '.join(follow) + '.'
+    elif missing:
+        text = 'Request the missing input(s): ' + ', '.join(missing) + ', before explaining the cause.'
+    elif not evidence:
+        text = 'Re-run the same window with a reachable source before drawing a conclusion.'
+    else:
+        text = 'Re-run the same window and compare it with the previous ordinary cycle.'
+    return {'follow_up': follow, 'missing': missing, 'text': text}
+
+
+def observations(context, resources):
+    """Expose only display fields from trusted, cycle-scoped resource and incident projections."""
+    rows = []
+    for item in context.get('changes', [])[:50]:
+        if isinstance(item, dict) and item.get('resource_id') in resources:
+            from local_observe.inventory.validation import is_secret_key
+            if is_secret_key(str(item.get('field', ''))):
+                continue
+            rows.append({key: item[key] for key in ('resource_id', 'source', 'field', 'before', 'after',
+                                                     'observed_at', 'coverage', 'confidence')
+                         if isinstance(item.get(key), (str, int, float, bool))})
+    incident = context.get('incident') or {}
+    for item in incident.get('occurrences', [])[:50]:
+        if isinstance(item, dict) and item.get('resource_id') in resources:
+            rows.append({'incident_id': incident.get('incident_id'),
+                         **{key: item.get(key) for key in ('resource_id', 'source', 'event_id', 'source_event_id',
+                                                          'status', 'severity', 'observed_at')}})
+    if isinstance(context.get('backup_started'), str):
+        rows.append({'backup_started': context['backup_started'],
+                     'prior_latency_ms': [item.get('write_latency_ms') for item in context.get('prior_backups', [])[:10]
+                                          if isinstance(item, dict)]})
+    return rows
+
+
+def experience(cycle: dict[str, Any], *, feedback: list[dict[str, Any]] | None = None,
+               context: dict[str, Any] | None = None, previous: dict[str, Any] | None = None,
+               native: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One joined-up review projection for a retained cycle, phone and desktop alike.
+
+    Every value here is derived from the record and the caller's declared context. There
+    is no model call, no journal write and no notification. Strings stay data: a caller
+    that renders them must use text content, exactly as the review page does.
+    """
+    facts_view = facts(cycle)
+    graph = topology(cycle, context)
+    context = context or {}
+    from local_observe.observer.contract import redact
+    return {'schema_version': EXPERIENCE_SCHEMA,
+            'console': context.get('console') if isinstance(context.get('console'), str)
+            and _NATIVE_URL.fullmatch(context['console']) and not set('?#').intersection(context['console'])
+            else None,
+            'observations': redact(observations(context, graph['nodes'])),
+            'cycle_id': cycle.get('cycle_id'),
+            'link': stable_link(cycle['cycle_id']) if isinstance(cycle.get('cycle_id'), str) else None,
+            'outcome': outcome(cycle),
+            'changes': changes(cycle, feedback, previous),
+            'coverage': coverage(cycle, context),
+            'topology': graph,
+            'native_views': native_views(cycle, native),
+            'cited': facts_view['cited'],
+            'unresolved_citations': facts_view['unresolved'],
+            'contrary': facts_view['contrary'],
+            'hypothesis': {'text': facts_view['hypothesis'],
+                           'verified': facts_view['hypothesis_verified']},
+            'impact': {'affected': graph['affected'], 'resources': graph['impacted'],
+                       'text': ('Affected callers: ' + ', '.join(graph['impacted'])
+                                if graph['impacted'] else 'Caller impact is unknown.')},
+            'next_check': next_check(cycle, context),
+            'reviews': {'held': len(feedback or []),
+                        'newest': (feedback or [])[-1].get('feedback_id') if feedback else None}}

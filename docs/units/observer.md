@@ -3,9 +3,63 @@
 The observer is a read-only, bounded investigator with its own private SQLite journal.
 It starts from configured telemetry sources; no incident or rule candidate is required.
 `python -m local_observe.observer` provides `run`, `serve`, `check`, `replay`, `feedback`,
-`retrieve`, `export`, `backup` and the optional delivery commands below.
+`retrieve`, `export`, `backup`, `reliability` and the optional delivery commands below.
 Python 3.12 and the product base dependencies are required.
 The protected directory handles require Linux; the scheduler deadline requires the main Python thread.
+
+## Triggers and scheduled completion
+
+Use `serve` for proactive checks even without an alert. For half-hourly or hourly
+operation choose 1800 or 3600 seconds for cadence and set the desired observation
+window separately. A trusted local caller can run a reviewed profile on demand with
+`run --cycle-id review-42` or on a change with `run --event-id change-42`. Supply a
+stable, nonsecret identifier, never a message or query. Event IDs are hashed into
+their own namespace. The `scheduled-` and `event-` prefixes are reserved. Repeating an
+ID returns its retained result, even after a restart. An event run is recording-only.
+
+Measure an existing protected journal without starting the observer or loading a model.
+
+```sh
+python -m local_observe.observer --state /state reliability \
+  --since 2026-01-01T00:00:00Z --until 2026-01-31T00:00:00Z --cadence-seconds 3600 --slots
+```
+
+Use a completed interval with aligned boundaries, inclusive start and exclusive end,
+up to 31 days and 1,488 slots. Split the interval at changes of cadence. Only scheduled
+cycles with completed status and complete coverage count. Missing records (including
+pruned ones), partial, failed, skipped and running slots remain in the denominator.
+The optional listing identifies each slot. Cause totals count one primary reason per
+incomplete slot. Model identity totals count journal call records, including failures
+before transport. Unknown replies never inherit the configured name. Exit 0 requires
+at least 99% by exact comparison (713 of 720 qualifies, 712 does not), 1 indicates
+below target and 2 an invalid request. This measures execution only and grants no authority.
+
+## Local fact references
+
+Set configuration `schema_version` to 2 to opt into the local, recording-only
+[fact replay](observer-replay.md). Input envelopes stay at version 1. The first
+read uses the initial sources. The model can request only additional declared IDs.
+Across rounds all retained sources and bytes count against the cycle limits. Each
+request carries every usable source separately, including previous rounds. Both the
+evidence budget and the complete serialized prompt must fit before transport. No
+automatic retry occurs. A one-reference budget cannot investigate two sources.
+
+Each model row carries an application-generated ID, timestamp, value or body, label
+index and optional severity. A label table preserves nested values. A metric with
+one label set and distinct times also has a last-minus-first fact. Its two inputs
+are individually citable. The ID binds the original evidence, resource, window,
+row, field, JSON type, value and calculation. Only current packet IDs are usable.
+The provider supplies a decision, hypothesis, cited IDs, conflicting IDs, finding
+kinds and permitted follow-ups. The application reconstructs each subject and time,
+checks the original exact citations and stores the cited facts and hypothesis under
+`model_calls[].assessment`. A hypothesis is unverified. Check activity for gaps.
+
+Back up the protected journal and retain the prior configuration and image before
+an upgrade. Rehearse with synthetic state and delivery off. SQLite stays at version
+1. To roll back, stop the candidate and use the earlier image with its version 1
+profile and disarmed channels. Replay both old and new cycles, check integrity and
+verify that the next scheduled slot records only once. Changed implementation and
+prompt digests require fresh independent acceptance before any later delivery.
 
 ## Configuration and adapters
 
@@ -97,6 +151,18 @@ Test representative observation windows before selecting limits:
 the completion allowance covers reasoning and final text together and can be exhausted before
 an answer finishes. Increasing it does not extend the socket timeout or cycle deadline. The full
 serialized prompt and model response must still fit their independent byte bounds.
+
+For version 1 local requests containing only metrics, each row in the model input gets a short
+zero-based position (`i`). The model copies that position into `row_index` and cites
+the exact timestamp, numeric value or complete labels object. Positions start at zero
+in each evidence item. They are never stored as evidence or accepted as cited fields.
+Log, mixed and remote requests keep their existing format.
+
+If numbering exceeds the evidence or prompt budget, the client can report a local
+size refusal before sending the original unnumbered request. No rows are dropped.
+If the original also exceeds the budget, nothing is sent. The observer never resends
+a request after a provider response, timeout or invalid citation.
+
 The final observer JSON answer is limited to 16 KiB; reasoning tokens belong in the
 provider's separate reasoning field, never in the final answer. Known AI budget and
 transport refusals are retained as fixed `model_*` journal codes; provider error text
@@ -320,7 +386,9 @@ results, and offers **Load older investigations** when more are retained. Unansw
 
 1. Inspect a cycle and read its outcome, coverage, rationale and citations. Expand its retained evidence
    to check the observations. The interface displays up to 25 citations and 25 rows per evidence item,
-   with a notice when more remain in local replay.
+   with a notice when more remain in local replay. A trusted change row whose coverage is partial for a
+   resource this cycle measured or cited is listed as a missing input (`change:<field>`) and keeps the
+   cycle incomplete; a change to an unrelated resource is not counted.
 2. Choose usefulness and correctness separately. Neither answer is preselected; use **unsure** when the
    evidence does not support a judgement.
 3. Optionally enter a corrected answer (up to 4000 characters) and your review time (0–3600 seconds).
@@ -541,3 +609,47 @@ grades in the same SQLite database. An older backup cannot prove which external 
 happened after it, including sends or revocations: reopening stays disarmed, and operator
 reconciliation is required before a fresh epoch. Unknown same-day spend defers new sends
 until the next UTC day. This is an intentional restoration boundary, not exactly-once delivery.
+
+## Review across devices
+
+Open Investigations and choose a cycle. Counts cover the listed page and any older pages
+you loaded. A failed check, a partial result and a missing record leave gaps. A quiet
+window applies only to its evidence. Watch calls for attention. A finding names a
+specific observation. Open a citation to read its exact row. The hypothesis stays
+unverified, including when a scheduled job happened just before a change.
+
+Use the Resume link on another device and sign in with a human credential. The link
+contains only the cycle identifier. Open the inventory from a source or inspect
+the declared one-hop dependencies. If enabled, Ask in Console carries the same identifier
+to Chat. Review and send your own question. The link transfers no telemetry, permissions
+or sign-in. Use the original review form to correct quiet and finding cycles.
+
+### Read interface for navigation clients
+
+- Use `/#investigation=<cycle_id>` on the platform origin. Existing authenticated
+  `GET /v1/observer/cycles` and `GET /v1/observer/cycle?cycle_id=<cycle_id>` stay unchanged.
+  Append `&view=review` to the latter to include `experience` version 1 alongside
+  `replay`. Feedback preconditions still refer to the immutable cycle and latest review ID.
+- Read `outcome`, `coverage.sources`, `coverage.missing_inputs`, `topology`, `impact`,
+  `observations`, `cited`, `contrary`, `hypothesis`, `next_check` and `native_views`.
+  Join evidence on its own resource UUID and evidence ID. A declared edge alone cannot
+  demonstrate impact. Missing IDs return 404. An unauthorised reader receives 403.
+- `last_review` is the newest appended feedback in the shared operator journal.
+  `changes.changes[].delta` compares timestamps inside this cycle. `since_previous`
+  compares the last sample with the reviewed cycle only for a later investigation and
+  matching resource, source, metric and nested labels. Null means no valid comparison.
+- Set `console_url` and `native_views` in the platform display configuration if wanted.
+  Use an HTTPS Console origin and a map from resource UUID to `{"label":"Store","url":"https://store.example.test/"}`.
+  Use trusted destinations without secrets. The Console return link uses `LO_CONSOLE_EVIDENCE_URL`.
+- For additional read-only context pass `review_context=lookup` to `create_app`.
+  The trusted lookup takes a cycle ID. Supply only bounded, redacted, cycle-specific
+  context such as the [shared replay](observer-replay.md) dependencies, slow callers,
+  backup history and missing inputs. Optional `changes` entries name resource_id, source,
+  field, before, after, observed_at, confidence and coverage. Optional `incident` accepts
+  the incident history projection. Each occurrence keeps its resource, event ID, source
+  and source event ID. These observations do not enter a model prompt or modify the journal.
+
+To roll back, stop the isolated candidate and restore the previous application and
+matching protected configuration. Keep the existing journal and its backup. Neither
+the projection nor the links change the journal format. Recheck a known cycle and
+the pending review before resuming.

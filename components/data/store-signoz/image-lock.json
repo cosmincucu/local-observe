@@ -8,9 +8,9 @@
       "platform": "linux/amd64"
     },
     "LO_ZOOKEEPER_IMAGE": {
-      "candidate": "signoz/zookeeper:3.9.3",
-      "source_index_digest": "sha256:2982759ec21211d52514154a5c87d2bbe6725d94cfa864cdfea2f7040b7bd365",
-      "image": "signoz/zookeeper@sha256:25a3343f3508f1112fec955ae04985b0e506fa4665905182d98486cad6118cb1",
+      "candidate": "zookeeper:3.9.7",
+      "source_index_digest": "sha256:0601c90128c8031369f926c6c8e65700434ab2b1bb25718f86636202ca23c5d6",
+      "image": "zookeeper@sha256:55bc0fde7283e932ab0b55e60cee531a2204d41dd573e15f3eb967ec9dc9bedb",
       "platform": "linux/amd64"
     },
     "LO_SIGNOZ_IMAGE": {

@@ -1,0 +1,5 @@
+# Web Push encryption and VAPID signing. Everything else in the console is standard library.
+cryptography==50.0.1
+# Transitive pins, held so a rebuild installs the set that was tested.
+cffi==2.1.1
+pycparser==3.0

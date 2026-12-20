@@ -83,7 +83,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TIER_TESTS: dict[str, tuple[str, ...]] = {
     # Deterministic named subgroup: CI executes these once in base; the evaluation report
     # step measures the fixture, not a second unittest pass. This selector is for focused runs.
-    'evaluation': ('test_eval_gate.', 'test_eval_arms.', 'test_fault_injection.',
+    'evaluation': ('test_eval_gate.', 'test_eval_arms.', 'test_fault_injection.', 'test_eval_comparison.',
+                   'test_eval_panel.',
                    'test_observer_evaluation.', 'test_eval_corrections.', 'test_eval_final.', 'test_eval_preflight.',
                    'test_feedback_measurement.',
                    'test_observer_acceptance_integration.', 'test_operator_held_out_corpus.'),

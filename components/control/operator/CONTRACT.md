@@ -19,7 +19,7 @@ self and disallows framing. HTTPS is required before exposure beyond loopback.
 
 Optional MCP is a **separate service**, not a route on this one: it is built from
 `components/control/mcp/` (image, lock, manifest — MCP component) and reaches this platform over
-`LO_PLATFORM_URL` as an authenticated client. It uses official Python SDK 1.29.1, stateless Streamable
+`LO_PLATFORM_URL` as an authenticated client. It uses official Python SDK 1.30.0, stateless Streamable
 HTTP with JSON responses, and a bearer credential that arrives only as a file — either the per-agent map
 (`LO_MCP_IDENTITIES`: a JSON list of `{identity, role, bearer_token, platform_token}` rows, roles
 `reader`/`proposer`/`executor`, `human` refused) or the v0.1 single shared reader token

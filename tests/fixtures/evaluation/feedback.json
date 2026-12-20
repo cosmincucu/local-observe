@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "id": "feedback-replay-v1",
+  "retrieval_instant": "2026-01-10T12:00:00Z",
+  "query": "storage latency",
+  "cycles": [
+    {
+      "cycle_id": "eligible-quiet-miss",
+      "window": {"start": "2026-01-10T08:00:00Z", "end": "2026-01-10T09:00:00Z"},
+      "ended_at": "2026-01-10T09:00:00Z",
+      "decision": "quiet",
+      "evidence_id": "evidence-quiet-miss",
+      "evidence_body": "storage latency on pool primary rose and the quiet verdict missed it"
+    },
+    {
+      "cycle_id": "eligible-unrelated",
+      "window": {"start": "2026-01-10T07:00:00Z", "end": "2026-01-10T08:00:00Z"},
+      "ended_at": "2026-01-10T08:00:00Z",
+      "decision": "quiet",
+      "evidence_id": "evidence-unrelated",
+      "evidence_body": "catalogue cache lookups stayed normal"
+    },
+    {
+      "cycle_id": "withdrawn",
+      "window": {"start": "2026-01-10T06:00:00Z", "end": "2026-01-10T07:00:00Z"},
+      "ended_at": "2026-01-10T07:00:00Z",
+      "decision": "quiet",
+      "evidence_id": "evidence-withdrawn",
+      "evidence_body": "storage latency subject to a withdrawn label"
+    },
+    {
+      "cycle_id": "future-correction",
+      "window": {"start": "2026-01-10T09:00:00Z", "end": "2026-01-10T10:00:00Z"},
+      "ended_at": "2026-01-10T10:00:00Z",
+      "decision": "quiet",
+      "evidence_id": "evidence-future",
+      "evidence_body": "storage latency corrected only after the retrieval instant"
+    },
+    {
+      "cycle_id": "held-out-relative",
+      "window": {"start": "2026-01-10T11:00:00Z", "end": "2026-01-10T12:00:00Z"},
+      "ended_at": "2026-01-10T12:00:00Z",
+      "decision": "quiet",
+      "evidence_id": "evidence-held-out",
+      "evidence_body": "storage latency in a held-out evaluation window"
+    },
+    {
+      "cycle_id": "current",
+      "window": {"start": "2026-01-10T12:00:00Z", "end": "2026-01-10T13:00:00Z"},
+      "ended_at": "2026-01-10T13:00:00Z",
+      "decision": "quiet",
+      "evidence_id": "evidence-current",
+      "evidence_body": "the cycle being investigated must never retrieve its own correction"
+    }
+  ],
+  "feedback": [
+    {
+      "cycle_id": "eligible-quiet-miss",
+      "feedback_id": "feedback-quiet-miss",
+      "recorded_at": "2026-01-10T09:30:00Z",
+      "usefulness": "useful",
+      "correctness": "incorrect",
+      "corrected_answer": "The quiet window hid a storage write-latency increase.",
+      "export_approved": true,
+      "review_seconds": 120
+    },
+    {
+      "cycle_id": "eligible-unrelated",
+      "feedback_id": "feedback-unrelated",
+      "recorded_at": "2026-01-10T08:05:00Z",
+      "usefulness": "noise",
+      "correctness": "incorrect",
+      "corrected_answer": "Cache lookups stayed normal; no correction to retrieve.",
+      "export_approved": true,
+      "review_seconds": null
+    },
+    {
+      "cycle_id": "withdrawn",
+      "feedback_id": "feedback-withdrawn-approved",
+      "recorded_at": "2026-01-10T07:20:00Z",
+      "usefulness": "useful",
+      "correctness": "incorrect",
+      "corrected_answer": "A first correction that is later withdrawn.",
+      "export_approved": true,
+      "review_seconds": null
+    },
+    {
+      "cycle_id": "withdrawn",
+      "feedback_id": "feedback-withdrawn-final",
+      "recorded_at": "2026-01-10T07:30:00Z",
+      "usefulness": "useful",
+      "correctness": "unsure",
+      "corrected_answer": "A withdrawn correction must not be retrieved.",
+      "export_approved": false,
+      "review_seconds": null
+    },
+    {
+      "cycle_id": "future-correction",
+      "feedback_id": "feedback-future",
+      "recorded_at": "2026-01-12T12:30:00Z",
+      "usefulness": "useful",
+      "correctness": "incorrect",
+      "corrected_answer": "A future correction must not leak into this retrieval.",
+      "export_approved": true,
+      "review_seconds": null
+    },
+    {
+      "cycle_id": "held-out-relative",
+      "feedback_id": "feedback-held-out",
+      "recorded_at": "2026-01-10T12:05:00Z",
+      "usefulness": "useful",
+      "correctness": "incorrect",
+      "corrected_answer": "A held-out relative must stay out of training retrieval.",
+      "export_approved": true,
+      "review_seconds": null
+    }
+  ],
+  "expect": {
+    "retrieved": ["eligible-quiet-miss", "eligible-unrelated"],
+    "excluded": ["withdrawn", "future-correction", "held-out-relative"],
+    "query_excludes": ["eligible-unrelated"]
+  }
+}

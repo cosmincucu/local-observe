@@ -24,7 +24,8 @@ contract and run its conformance checks before relying on it.
 | [MCP](../components/control/mcp/CONTRACT.md) | Authenticated platform tools | Optional; requires the MCP extra |
 | [Investigation](../components/control/rca/CONTRACT.md) | Rule-based evidence bundles and optional explanation | No separate state-writing service |
 | [AI](../components/control/ai/CONTRACT.md) | Model capability and provider integration | Experimental |
-| [Chat](../components/control/chat/CONTRACT.md) | Candidate chat interface | Requires independent validation |
+| [Console](../components/control/console/CONTRACT.md) | Installable app for assisted operation: chat, questions that need you, running work, push, usage and terminals | Optional; experimental |
+| [Chat](../components/control/chat/CONTRACT.md) | Alternative external chat client | Optional; requires independent validation |
 
 The [full example](../examples/full/README.md) documents its actual composition and opt-ins;
 the [installation guide](INSTALLATION.md) also covers a smaller telemetry-only setup.

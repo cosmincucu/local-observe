@@ -50,8 +50,15 @@ def main(argv: list[str] | None = None) -> int:
         action.add_argument('--environment', help='protected allowlisted environment JSON; no shell or ambient merge')
         delivery_arguments(action)
         if command == 'run':
-            action.add_argument('--cycle-id')
+            trigger = action.add_mutually_exclusive_group()
+            trigger.add_argument('--cycle-id')
+            trigger.add_argument('--event-id', help='stable event identifier for a recording-only investigation')
             action.add_argument('--now', help='explicit UTC observation window end for replayable local runs')
+    reliability = commands.add_parser('reliability', help='scheduled completion over an aligned UTC interval')
+    reliability.add_argument('--since', required=True)
+    reliability.add_argument('--until', required=True)
+    reliability.add_argument('--cadence-seconds', type=int, default=3600)
+    reliability.add_argument('--slots', action='store_true')
     check = commands.add_parser('check')
     check.add_argument('--max-age-seconds', type=int, default=7200)
     replay = commands.add_parser('replay')
@@ -91,9 +98,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     journal = None
     try:
-        journal = Journal(args.state)
+        journal = Journal(args.state, create=args.command != 'reliability')
+        if args.command == 'reliability':
+            from .reliability import report
+            measurement = report(journal, since=args.since, until=args.until,
+                                 cadence_seconds=args.cadence_seconds, include_slots=args.slots)
+            print(encoded(measurement))
+            return 0 if measurement['completion']['meets'] else 1
         if args.command in ('run', 'serve'):
             config = Config.from_dict(read_json(args.config))
+            require(config.schema_version == 1 or not args.channel, 'facts_recording_only')
+            if args.command == 'run' and args.event_id is not None:
+                require(not args.channel, 'event_recording_only')
             environment = load_environment(args.environment)
             fixed = instant(args.now) if args.command == 'run' and args.now else None
             observer = Observer(config, journal, clock=(lambda: fixed) if fixed else None, environ=environment)
@@ -109,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == 'serve':
                 observer.serve(delivery=channel, on_delivery=lambda result: print(encoded(result), flush=True))
                 return 0
-            result = observer.run(args.cycle_id)
+            result = observer.event(args.event_id) if args.event_id is not None else observer.run(args.cycle_id)
             print(encoded({key: result[key] for key in ('cycle_id', 'status', 'coverage', 'decision', 'error',
                                                        'ended_at', 'delivery')}))
             if channel is not None:
@@ -120,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
             from .adapters import Model
             from .delivery import read_channel, reconcile
             config = Config.from_dict(read_json(args.config))
+            require(config.schema_version == 1 or args.command == 'quality-revoke', 'facts_recording_only')
             model = Model(environ=load_environment(args.environment))
             require(bool(args.channel), 'delivery_channel_required')
             channel_config = read_channel(args.channel)

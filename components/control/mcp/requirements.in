@@ -14,7 +14,7 @@
 # Transitive closure + sha256 hashes live in requirements.lock; regenerate as described in
 # docs/BUILD.md. The platform's own lock (components/control/platform/requirements.lock) is the
 # sibling; the two share the three base pins and must be regenerated together when one moves.
-mcp==1.29.1
+mcp==1.30.0
 PyYAML==6.0.3
 jsonschema==4.26.0
 uvicorn==0.52.4
