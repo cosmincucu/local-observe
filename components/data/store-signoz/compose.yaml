@@ -42,13 +42,28 @@ services:
     mem_limit: 512m
     cpus: 1
     pids_limit: 512
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - >-
+        if [ ! -d /bitnami/zookeeper/data ];
+        then install -d -o 1000 -g 1000 /bitnami/zookeeper/data;
+        fi;
+        if [ -d /bitnami/zookeeper/data/version-2 ] && [ "$$(stat -c %u /bitnami/zookeeper/data/version-2)" = 1001 ];
+        then chown 1001:0 /conf /logs;
+        exec gosu 1001:0 /docker-entrypoint.sh zkServer.sh start-foreground;
+        fi;
+        exec gosu zookeeper /docker-entrypoint.sh zkServer.sh start-foreground
     environment:
-    - ZOO_SERVER_ID=1
-    - ALLOW_ANONYMOUS_LOGIN=yes
-    - ZOO_AUTOPURGE_INTERVAL=1
-    - ZOO_ENABLE_PROMETHEUS_METRICS=yes
-    - ZOO_PROMETHEUS_METRICS_PORT_NUMBER=9141
-    - ZOO_HEAP_SIZE=256
+    - ZOO_MY_ID=1
+    - ZOO_DATA_DIR=/bitnami/zookeeper/data
+    - ZOO_DATA_LOG_DIR=/bitnami/zookeeper/data
+    - ZOO_INIT_LIMIT=10
+    - ZOO_SYNC_LIMIT=5
+    - ZOO_AUTOPURGE_PURGEINTERVAL=1
+    - ZOO_4LW_COMMANDS_WHITELIST=srvr,mntr
+    - ZOO_CFG_EXTRA=metricsProvider.className=org.apache.zookeeper.metrics.prometheus.PrometheusMetricsProvider metricsProvider.httpPort=9141 metricsProvider.exportJvmInfo=true
+    - ZK_SERVER_HEAP=256
     volumes:
     - zookeeper-data:/bitnami/zookeeper
     healthcheck:

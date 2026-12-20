@@ -177,7 +177,7 @@ def mcp_extra_refusal(original: BaseException | None = None) -> McpExtraNotInsta
         The exception for the caller to raise. This function raises nothing: the transport decides where
         the refusal sits, and the base-dependency test tier decides that it is reachable at all.
     """
-    install = 'install the optional extra: python -m pip install "local-observe[mcp]" (mcp==1.29.1)'
+    install = 'install the optional extra: python -m pip install "local-observe[mcp]" (mcp==1.30.0)'
     return McpExtraNotInstalled(f'{original}: {install}' if original else f'The mcp extra is absent: {install}')
 
 
